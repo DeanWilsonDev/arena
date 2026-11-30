@@ -1,0 +1,42 @@
+{
+  "lockVersion": 1,
+  "dependencies": [
+    "sdl3"
+  ],
+  "packages": [
+    {
+      "name": "sdl3",
+      "version": "3.4.20",
+      "source": {
+        "index": "https://github.com/libsdl-org/SDL"
+      },
+      "commit": "f00dc919ca35b9756316e86c4777392de442f9b2",
+      "hash": "sha256-9aba356c85bf03c7ba12872e3d2d643bf48119584af79c5fa6c5fdcbde7ba0d3",
+      "dependencies": [],
+      "recipe": {
+        "library": "SDL3",
+        "bindings": [
+          {
+            "headers": [
+              "include/SDL3/SDL.h"
+            ],
+            "namespace": "Sdl",
+            "from": "include/SDL3",
+            "includeDirectories": [
+              "include"
+            ]
+          }
+        ],
+        "cmake": {
+          "options": {
+            "SDL_SHARED": "ON",
+            "SDL_STATIC": "OFF",
+            "SDL_TEST_LIBRARY": "OFF",
+            "SDL_TESTS": "OFF",
+            "SDL_EXAMPLES": "OFF"
+          }
+        }
+      }
+    }
+  ]
+}

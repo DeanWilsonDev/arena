@@ -1,0 +1,7 @@
+{
+  "name": "greeting",
+  "sources": [
+    "../../../src",
+    "main.nox"
+  ]
+}

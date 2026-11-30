@@ -1,0 +1,8 @@
+Application :: import Application;
+
+main :: () -> i32 {
+    app := new Application("arena");
+    app->Run();
+    defer delete app;
+    return 0;
+}

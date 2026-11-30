@@ -1,0 +1,12 @@
+{
+  "name": "arena",
+  "version": "0.1.0",
+  "dependencies": {
+    "sdl3": "3.4"
+  },
+  "scripts": {
+    "build": "nox build",
+    "start": "nox run",
+    "test": "nox test"
+  }
+}

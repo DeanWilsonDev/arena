@@ -1,0 +1,9 @@
+{
+  "name": "arena",
+  "sources": [
+    "src",
+    "app",
+    "@sdl3"
+  ],
+  "main": "app/main.nox"
+}

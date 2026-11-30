@@ -1,0 +1,8 @@
+Greeting :: import Greeting;
+
+main :: () -> i32 {
+    message := Greeting:::For("tests");
+    defer delete message;
+    print(message);
+    return 0;
+}

@@ -1,0 +1,399 @@
+Sdl :: import Sdl;
+
+WINDOW_WIDTH :: 960;
+WINDOW_HEIGHT :: 640;
+
+CubeTransforms :: struct {
+    model~ f32[16] = filled<f32, 16>(0.0f);
+    viewProjection~ f32[16] = filled<f32, 16>(0.0f);
+}
+
+ApplicationState :: struct {
+    paused~ bool = false;
+    quitRequested~ bool = false;
+}
+
+FrameClock :: struct {
+    countsPerSecond~ u64 = 1;
+    previousCount~ u64 = 0;
+    reportStartCount~ u64 = 0;
+    framesSinceReport~ u64 = 0;
+    started~ bool = false;
+}
+
+ReportSdlError :: (action: string) -> void {
+    unsafe {
+        message: string! = copyCString(Sdl:::SDL_GetError());
+        print(`${action} failed: ${message}`);
+        delete message;
+    }
+}
+
+rendering :: namespace {
+    Renderer3D :: struct {
+        window~ raw Sdl:::SDL_Window~* = null;
+        device~ raw Sdl:::SDL_GPUDevice~* = null;
+        pipeline~ raw Sdl:::SDL_GPUGraphicsPipeline~* = null;
+        vertexBuffer~ raw Sdl:::SDL_GPUBuffer~* = null;
+        depthTexture~ raw Sdl:::SDL_GPUTexture~* = null;
+        depthWidth~ u32 = 0;
+        depthHeight~ u32 = 0;
+    }
+
+    GetBasePath :: () -> string! {
+        unsafe {
+            return copyCString(Sdl:::SDL_GetBasePath());
+        }
+    }
+
+    GetFormats :: (device: raw Sdl:::SDL_GPUDevice~*) -> u32 {
+        unsafe {
+            return Sdl:::SDL_GetGPUShaderFormats(device);
+        }
+    }
+
+    LoadShader :: (
+        device: raw Sdl:::SDL_GPUDevice~*,
+        fileName: string,
+        stage: Sdl:::SDL_GPUShaderStage,
+        uniformBufferCount: u32
+    ) -> raw Sdl:::SDL_GPUShader~* {
+        formats~ u32 = GetFormats(device);
+        format~ u32 = Sdl:::SDL_GPU_SHADERFORMAT_SPIRV;
+        extension~ string = "spv";
+        entryPoint~ raw u8* = cStringLiteral("main");
+        if(formats & Sdl:::SDL_GPU_SHADERFORMAT_MSL) != 0 {
+            format = Sdl:::SDL_GPU_SHADERFORMAT_MSL;
+            extension = "msl";
+            entryPoint = cStringLiteral("main0");
+        }
+        basePath: string! = GetBasePath();
+        path: string! = `${basePath}../shaders/compiled/${fileName}.${extension}`;
+        delete basePath;
+        codeSize~ usize = 0;
+        shader~ raw Sdl:::SDL_GPUShader~* = null;
+        unsafe {
+            code := Sdl:::SDL_LoadFile(path, codeSize);
+            if code == null {
+                action: string! = `Loading ${path}`;
+                ReportSdlError(action);
+                delete action;
+                delete path;
+                return null;
+            }
+            createInfo := Sdl:::SDL_GPUShaderCreateInfo {
+                code_size: codeSize,
+                code,
+                entrypoint: entryPoint,
+                format,
+                stage,
+                num_uniform_buffers: uniformBufferCount
+            };
+            shader = Sdl:::SDL_CreateGPUShader(device, createInfo);
+            if shader == null {
+                action: string! = `Creating the shader from ${path}`;
+                ReportSdlError(action);
+                delete action;
+            }
+            Sdl:::SDL_free(code);
+        }
+        delete path;
+        return shader;
+    }
+
+    UploadVerticies :: (renderer: Renderer3D~*) -> bool {
+        return true;
+    }
+
+    CreateWindow :: (applicationName: string, renderer: rendering:::Renderer3D~*) -> bool {
+        unsafe {
+            if !Sdl:::SDL_Init(Sdl:::SDL_INIT_VIDEO) {
+                ReportSdlError("Initializing SDL");
+                return false;
+            }
+            properties := Sdl:::SDL_CreateProperties();
+            Sdl:::SDL_SetBooleanProperty(
+                properties,
+                Sdl:::SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN,
+                true
+            );
+            Sdl:::SDL_SetBooleanProperty(
+                properties,
+                Sdl:::SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN,
+                true
+            );
+            renderer->device = Sdl:::SDL_CreateGPUDeviceWithProperties(properties);
+            Sdl:::SDL_DestroyProperties(properties);
+            if renderer->device == null {
+                ReportSdlError("Creating the GPU device");
+                return false;
+            }
+            driver: string! = copyCString(Sdl:::SDL_GetGPUDeviceDriver(renderer->device));
+            print(`GPU driver: ${driver}`);
+            delete driver;
+
+            renderer->window = Sdl:::SDL_CreateWindow(
+                applicationName,
+                WINDOW_WIDTH,
+                WINDOW_HEIGHT,
+                Sdl:::SDL_WINDOW_RESIZABLE | Sdl:::SDL_WINDOW_HIGH_PIXEL_DENSITY
+            );
+            if renderer->window == null {
+                ReportSdlError("Creating the window");
+                return false;
+            }
+            if !Sdl:::SDL_ClaimWindowForGPUDevice(renderer->device, renderer->window) {
+                ReportSdlError("Claiming the window for the GPU device");
+                return false;
+            }
+            return rendering:::CreatePipeline(renderer) && rendering:::UploadVerticies(renderer);
+        }
+    }
+
+    CreatePipeline :: (renderer: Renderer3D~*) -> bool {
+        vertexShader := LoadShader(
+            renderer->device,
+            "cube.vert", // TODO: Un-Hardcode this
+            Sdl:::SDL_GPU_SHADERSTAGE_VERTEX,
+            1
+        );
+        guard vertexShader != null return false;
+
+        fragmentShader := LoadShader(
+            renderer->device,
+            "cube.frag", // TODO: Un-Hardcode this
+            Sdl:::SDL_GPU_SHADERSTAGE_FRAGMENT,
+            0
+        );
+        guard fragmentShader != null return false;
+
+        unsafe {
+            colorTarget := Sdl:::SDL_GPUColorTargetDescription {
+                format: Sdl:::SDL_GetGPUSwapchainTextureFormat(renderer->device, renderer->window)
+            };
+            vertexBufferDescription := Sdl:::SDL_GPUVertexBufferDescription {
+                slot: 0,
+                pitch: 36,
+                input_rate: Sdl:::SDL_GPU_VERTEXINPUTRATE_VERTEX,
+            };
+            vertexAttributes: Sdl:::SDL_GPUVertexAttribute[3] = [
+                Sdl:::SDL_GPUVertexAttribute {
+                    location: 0,
+                    buffer_slot: 0,
+                    format: Sdl:::SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                    offset: 0,
+                },
+                Sdl:::SDL_GPUVertexAttribute {
+                    location: 1,
+                    buffer_slot: 0,
+                    format: Sdl:::SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                    offset: 12,
+                },
+                Sdl:::SDL_GPUVertexAttribute {
+                    location: 2,
+                    buffer_slot: 0,
+                    format: Sdl:::SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                    offset: 24,
+                }
+            ];
+            firstVertexAttribute: Sdl:::SDL_GPUVertexAttribute* = reinterpret<Sdl:::SDL_GPUVertexAttribute>(vertexAttributes);
+            createInfo := Sdl:::SDL_GPUGraphicsPipelineCreateInfo {
+                vertex_shader: vertexShader,
+                fragment_shader: fragmentShader,
+                vertex_input_state: Sdl:::SDL_GPUVertexInputState {
+                    vertex_buffer_descriptions: vertexBufferDescription,
+                    num_vertex_buffers: 1,
+                    vertex_attributes: firstVertexAttribute,
+                    num_vertex_attributes: 3
+                },
+                primitive_type: Sdl:::SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+                rasterizer_state: Sdl:::SDL_GPURasterizerState {
+                    fill_mode: Sdl:::SDL_GPU_FILLMODE_FILL,
+                    cull_mode: Sdl:::SDL_GPU_CULLMODE_NONE,
+                    front_face: Sdl:::SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE
+                },
+                depth_stencil_state: Sdl:::SDL_GPUDepthStencilState {
+                    compare_op: Sdl:::SDL_GPU_COMPAREOP_LESS_OR_EQUAL,
+                    enable_depth_test: true,
+                    enable_depth_write: true
+                },
+                target_info: Sdl:::SDL_GPUGraphicsPipelineTargetInfo {
+                    color_target_descriptions: colorTarget,
+                    num_color_targets: 1,
+                    depth_stencil_format: Sdl:::SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+                    has_depth_stencil_target: true
+                }
+            };
+            renderer->pipeline = Sdl:::SDL_CreateGPUGraphicsPipeline(renderer->device, createInfo);
+            Sdl:::SDL_ReleaseGPUShader(renderer->device, vertexShader);
+            Sdl:::SDL_ReleaseGPUShader(renderer->device, fragmentShader);
+        }
+        if renderer->pipeline == null {
+            ReportSdlError("Creating the graphics pipeline");
+            return false;
+        }
+
+        return true;
+    }
+
+    EnsureDepthTexture :: (renderer: Renderer3D~*, width: u32, height: u32) -> bool {
+        if renderer->depthTexture != null && renderer->depthWidth == width &&
+            renderer->depthHeight == height {
+            return true;
+        }
+        unsafe {
+            if renderer->depthTexture != null {
+                Sdl:::SDL_ReleaseGPUTexture(renderer->device, renderer->depthTexture);
+            }
+            textureInfo := Sdl:::SDL_GPUTextureCreateInfo {
+                type: Sdl:::SDL_GPU_TEXTURETYPE_2D,
+                format: Sdl:::SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+                usage: Sdl:::SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+                width,
+                height,
+                layer_count_or_depth: 1,
+                num_levels: 1,
+                sample_count: Sdl:::SDL_GPU_SAMPLECOUNT_1
+            };
+            renderer->depthTexture = Sdl:::SDL_CreateGPUTexture(renderer->device, textureInfo);
+        }
+        if renderer->depthTexture == null {
+            ReportSdlError("Creating the depth texture");
+            return false;
+        }
+        renderer->depthWidth = width;
+        renderer->depthHeight = height;
+        return true;
+    }
+
+    Transforms :: (state: ApplicationState, width: u32, height: u32) -> Mat4 {
+        view := Mat4:::lookAt(Vec3 { y: 20.0f, z: 12.0f }, Vec3 {}, Vec3 { y: 1.0f });
+        aspectRatio := f32(width) / f32(height);
+        projection := Mat4:::perspective(0.08f, aspectRatio, 0.1f, 100.0f);
+        return projection * view;
+    }
+
+    DrawFrame :: (renderer: Renderer3D~*, state: ApplicationState) -> bool {
+        swapchainTexture~ raw Sdl:::SDL_GPUTexture~* = null;
+        width~ u32 = 0;
+        height~ u32 = 0;
+        unsafe {
+            commandBuffer := Sdl:::SDL_AcquireGPUCommandBuffer(renderer->device);
+            if commandBuffer == null {
+                ReportSdlError("Acquiring a command buffer");
+                return false;
+            }
+            if !Sdl:::SDL_WaitAndAcquireGPUSwapchainTexture(
+                commandBuffer,
+                renderer->window,
+                swapchainTexture,
+                width,
+                height
+            ) {
+                ReportSdlError("Acquiring the swapchain texture");
+                Sdl:::SDL_CancelGPUCommandBuffer(commandBuffer);
+                return false;
+            }
+            if swapchainTexture == null {
+                Sdl:::SDL_CancelGPUCommandBuffer(commandBuffer);
+                return false;
+            }
+            if !EnsureDepthTexture(renderer, width, height) {
+                Sdl:::SDL_CancelGPUCommandBuffer(commandBuffer);
+                return false;
+            }
+
+            transforms : Mat4 = Transforms(state, width, height);
+        }
+    }
+}
+
+Application :: class {
+public:
+
+    Application ~: (name: string) : name(name) {
+        renderer = new rendering:::Renderer3D();
+    }
+
+    !Application ~: () {
+        delete this->renderer;
+    }
+
+    Start :: () -> bool {
+        return rendering:::CreateWindow(this->name, this->renderer);
+    }
+
+    Run :: () -> i32 {
+        if !Start() {
+            Shutdown();
+            return 1;
+        }
+
+        clock~ FrameClock = FrameClock {};
+        unsafe {
+            clock.countsPerSecond = Sdl:::SDL_GetPerformanceFrequency();
+        }
+        state~ ApplicationState = ApplicationState {};
+        exitCode~ i32 = 0;
+        while !state.quitRequested {
+            HandleEvents();
+            elapsedSeconds := Math:::min(Advance(clock), 0.1f);
+            if !state.paused {
+            }
+            if !rendering:::DrawFrame(renderer, state) {
+                exitCode = 1;
+                state.quitRequested = true;
+            }
+        }
+        Shutdown();
+        return exitCode;
+    }
+
+    Shutdown :: () -> void {
+        unsafe {
+            if renderer->device != null {
+                if renderer->depthTexture != null {
+                    Sdl:::SDL_ReleaseGPUTexture(renderer->device, renderer->depthTexture);
+                }
+                if renderer->vertexBuffer != null {
+                    Sdl:::SDL_ReleaseGPUBuffer(renderer->device, renderer->vertexBuffer);
+                }
+                if renderer->pipeline != null {
+                    Sdl:::SDL_ReleaseGPUGraphicsPipeline(renderer->device, renderer->pipeline);
+                }
+                if renderer->window != null {
+                    Sdl:::SDL_ReleaseWindowFromGPUDevice(renderer->device, renderer->window);
+                }
+                Sdl:::SDL_DestroyGPUDevice(renderer->device);
+            }
+            if renderer->window != null {
+                Sdl:::SDL_DestroyWindow(renderer->window);
+            }
+            Sdl:::SDL_Quit();
+        }
+    }
+
+    HandleEvents :: () -> void {
+    }
+
+    Advance :: (clock: FrameClock~*) -> f32 {
+        now~ u64 = 0;
+        unsafe {
+            now = Sdl:::SDL_GetPerformanceCounter();
+        }
+        if !clock->started {
+            clock->started = true;
+            clock->previousCount = now;
+            return 0.0f;
+        }
+        elapsedSeconds := f32(f64(now - clock->previousCount) / f64(clock->countsPerSecond));
+        clock->previousCount = now;
+        return elapsedSeconds;
+    }
+
+protected:
+    renderer~ rendering:::Renderer3D*!;
+
+private:
+    name: string;
+}
