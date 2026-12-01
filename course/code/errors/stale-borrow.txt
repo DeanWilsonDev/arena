@@ -1,0 +1,11 @@
+error[NOX0459]: 'first' borrows 'enemies', but 'enemies.push' may move or free what 'first' points at
+  --> stale-borrow.nox:10:11
+   |
+ 8 |     first: Enemy* = enemies[0];
+   |                     ---------- 'first' borrows 'enemies' here
+ 9 |     enemies.push(Enemy { });
+   |     ------- 'enemies.push' may move or free 'enemies' here
+10 |     print(first->health);
+   |           ^^^^^ 'first' used here
+   |
+   = help: use 'first' before line 9, keep an index into 'enemies' instead of a borrow, copy the element out, or borrow the element again after line 9

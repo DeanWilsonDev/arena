@@ -1,0 +1,137 @@
+Game :: import Game;
+GameState :: import GameState;
+HeldKeys :: import HeldKeys;
+Enemy :: import Enemy;
+Bullet :: import Bullet;
+Phase :: import Phase;
+Rng :: import Rng;
+Collision :: import Collision;
+
+TestCirclesTouching :: () -> void {
+    assert(Collision:::CirclesOverlap(Vec3 { }, 0.5f, Vec3 { x: 0.9f }, 0.5f));
+    assert(!Collision:::CirclesOverlap(Vec3 { }, 0.5f, Vec3 { x: 1.1f }, 0.5f));
+    assert(Collision:::CirclesOverlap(Vec3 { }, 0.5f, Vec3 { x: 1.0f }, 0.5f));
+}
+
+TestCirclesIgnoreHeight :: () -> void {
+    assert(Collision:::CirclesOverlap(Vec3 { }, 0.5f, Vec3 { x: 0.5f, y: 40.0f }, 0.5f));
+}
+
+TestRngStaysInRange :: () -> void {
+    random~ Rng = Rng:::Seeded(12345);
+    for (draw~ i32 = 0; draw < 1000; draw++) {
+        value := random.NextBetween(-8.0f, 8.0f);
+        assert(value >= -8.0f && value < 8.0f);
+    }
+}
+
+TestRngDiffersByState :: () -> void {
+    first~ Rng = Rng:::Seeded(1);
+    second~ Rng = Rng:::Seeded(2);
+    assert(first.NextU32() != second.NextU32());
+}
+
+TestEnemyWalksTowardTarget :: () -> void {
+    enemy~ Enemy = Enemy { position: Vec3 { x: 4.0f }, speedPerSecond: 2.0f };
+    enemy.StepToward(Vec3 { }, 0.5f);
+    expect(enemy.position.x).toBe(3.0f);
+    expect(enemy.position.z).toBe(0.0f);
+}
+
+TestBulletKillsEnemy :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    state.enemies.push(Enemy { position: Vec3 { x: 3.0f } });
+    state.bullets.push(Bullet { position: Vec3 { x: 2.6f }, velocity: Vec3 { x: 1.0f } });
+    Game:::ResolveBulletHits(state);
+    expect(state.enemies.length()).toBe(0);
+    expect(state.bullets.length()).toBe(0);
+    expect(state.score).toBe(10);
+}
+
+TestBulletMissesFarEnemy :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    state.enemies.push(Enemy { position: Vec3 { x: 6.0f } });
+    state.bullets.push(Bullet { position: Vec3 { x: 2.0f }, velocity: Vec3 { x: 1.0f } });
+    Game:::ResolveBulletHits(state);
+    expect(state.enemies.length()).toBe(1);
+    expect(state.bullets.length()).toBe(1);
+}
+
+TestOneBulletKillsOneEnemyOfTwo :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    state.enemies.push(Enemy { position: Vec3 { x: 3.0f } });
+    state.enemies.push(Enemy { position: Vec3 { x: 3.1f } });
+    state.bullets.push(Bullet { position: Vec3 { x: 3.0f }, velocity: Vec3 { x: 1.0f } });
+    Game:::ResolveBulletHits(state);
+    expect(state.enemies.length()).toBe(1);
+    expect(state.bullets.length()).toBe(0);
+}
+
+TestTouchingHurtsOnceThenProtects :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    state.enemies.push(Enemy { position: Vec3 { x: 0.2f } });
+    Game:::ResolvePlayerHits(state);
+    Game:::ResolvePlayerHits(state);
+    expect(state.player.health).toBe(4);
+}
+
+TestSpawnWaveGrows :: () -> void {
+    state~ GameState = GameState { random: Rng:::Seeded(99) };
+    defer Game:::Release(state);
+    Game:::SpawnWave(state);
+    expect(state.enemies.length()).toBe(4);
+    Game:::SpawnWave(state);
+    expect(state.enemies.length()).toBe(4 + 6);
+    expect(state.waveNumber).toBe(2);
+    for enemy in state.enemies {
+        assert(Math:::abs(enemy.position.x) <= 8.0f && Math:::abs(enemy.position.z) <= 8.0f);
+    }
+}
+
+TestFiringRespectsCooldown :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    keys := HeldKeys { firing: true };
+    Game:::TryFire(state, keys);
+    Game:::TryFire(state, keys);
+    expect(state.bullets.length()).toBe(1);
+}
+
+TestGameOverThenRestart :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    state.player.health = 1;
+    state.score = 70;
+    state.enemies.push(Enemy { position: Vec3 { x: 0.1f } });
+    Game:::Update(state, HeldKeys { }, 0.016f);
+    when state.phase {
+        Phase:::GameOver(finalScore) -> {
+            expect(finalScore).toBe(70);
+        },
+        default -> {
+            assert(false, "expected game over");
+        },
+    }
+    Game:::Update(state, HeldKeys { restart: true }, 0.016f);
+    expect(state.score).toBe(0);
+    expect(state.player.health).toBe(5);
+    expect(state.enemies.length()).toBe(0);
+}
+
+TestClearedWaveStartsIntermission :: () -> void {
+    state~ GameState = GameState { };
+    defer Game:::Release(state);
+    Game:::Update(state, HeldKeys { }, 0.016f);
+    when state.phase {
+        Phase:::Intermission(secondsRemaining) -> {
+            expect(secondsRemaining).toBe(2.0f);
+        },
+        default -> {
+            assert(false, "expected intermission");
+        },
+    }
+}

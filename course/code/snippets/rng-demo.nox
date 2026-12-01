@@ -1,0 +1,11 @@
+Rng :: import Rng;
+
+main :: () -> i32 {
+    random~ Rng = Rng:::Seeded(12345);
+    for (draw~ i32 = 0; draw < 5; draw++) {
+        print(`${random.NextU32()}`);
+    }
+    fresh~ Rng = Rng:::Seeded(12345);
+    print(`${fresh.NextBetween(-8.0f, 8.0f):.4f} ${fresh.NextBetween(-8.0f, 8.0f):.4f}`);
+    return 0;
+}

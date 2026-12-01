@@ -1,0 +1,8 @@
+main :: () -> i32 {
+    speed: f32 = 7.0f;
+    seconds: f64 = 0.016f;
+    moved := speed * seconds;
+    frames: u32 = 3;
+    distance := frames * speed;
+    return 0;
+}

@@ -1,0 +1,8 @@
+error[NOX0005]: float literal is missing its 'f' suffix
+ --> float-missing-f.nox:2:14
+  |
+2 |     speed := 7.0;
+  |              ^^^ expected 'f' here
+  |
+  = note: the 'f' suffix marks a float literal; width comes from the annotation, and defaults to f32
+  = help: add the 'f' suffix: `7.0f`

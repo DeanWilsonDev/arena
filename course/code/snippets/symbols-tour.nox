@@ -1,0 +1,50 @@
+Enemy :: struct {
+    health~ i32 = 3;
+    speedPerSecond: f32 = 2.0f;
+}
+
+Describe :: (enemy: Enemy*) -> i32 {
+    return enemy->health;
+}
+
+Hurt :: (enemy: Enemy~*, amount: i32) -> void {
+    enemy->health -= amount;
+}
+
+Spawn :: (health: i32) -> Enemy*! {
+    boss := new Enemy { health: health };
+    return boss!;
+}
+
+Bury :: (enemy: Enemy*!) -> void {
+    print(`burying an enemy with ${enemy->health} health`);
+    delete enemy;
+}
+
+CountAlive :: (enemies: Array<Enemy>) -> i32 {
+    alive~ i32 = 0;
+    for enemy in enemies {
+        if enemy.health > 0 {
+            alive += 1;
+        }
+    }
+    return alive;
+}
+
+main :: () -> i32 {
+    grunt~ Enemy = Enemy { };
+    Hurt(grunt, 2);
+    print(Describe(grunt));
+
+    boss := Spawn(10);
+    Hurt(boss, 4);
+    print(Describe(boss));
+    Bury(boss!);
+
+    wave~ Array<Enemy>! = [];
+    defer delete wave;
+    wave.push(grunt);
+    wave.push(Enemy { health: 0 });
+    print(CountAlive(wave));
+    return 0;
+}

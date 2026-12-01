@@ -1,0 +1,8 @@
+error[NOX0415]: this 'when' doesn't cover every value of 'Phase'
+ --> when-not-exhaustive.nox:8:12
+  |
+8 |     return when phase {
+  |            ^^^^^^^^^^^^
+  |
+  = note: missing 'Intermission'
+  = help: add the missing arms, or a '_' or 'default' arm

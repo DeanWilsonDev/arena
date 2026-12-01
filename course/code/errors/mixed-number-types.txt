@@ -1,0 +1,15 @@
+error[NOX0341]: '*' mixes 'f32' and 'f64'
+ --> mixed-number-types.nox:4:14
+  |
+4 |     moved := speed * seconds;
+  |              ^^^^^^^^^^^^^^^
+  |
+  = help: convert one side explicitly, such as 'f32(…)'
+
+error[NOX0341]: '*' mixes 'u32' and 'f32'
+ --> mixed-number-types.nox:6:17
+  |
+6 |     distance := frames * speed;
+  |                 ^^^^^^^^^^^^^^
+  |
+  = help: convert one side explicitly, such as 'u32(…)'

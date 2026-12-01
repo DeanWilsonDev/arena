@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debugging Nox · Nox arena course</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">Nox arena course</a>
+<span class="spacer"></span>
+<span id="progress-summary" class="badge"></span>
+<button id="theme-toggle" type="button">Light / dark</button>
+</header>
+<div class="layout">
+<aside class="side"><ol><li><a class="" href="01-window.html" data-lesson-id="01-window"><span class="tick"></span><span>1. A window that opens and closes</span></a></li><li><a class="" href="02-first-frame.html" data-lesson-id="02-first-frame"><span class="tick"></span><span>2. Drawing the first frame</span></a></li><li><a class="" href="03-time.html" data-lesson-id="03-time"><span class="tick"></span><span>3. Time</span></a></li><li><a class="" href="04-coordinates.html" data-lesson-id="04-coordinates"><span class="tick"></span><span>4. Where things are</span></a></li><li><a class="" href="05-first-cube.html" data-lesson-id="05-first-cube"><span class="tick"></span><span>5. The first cube</span></a></li><li><a class="" href="06-many-boxes.html" data-lesson-id="06-many-boxes"><span class="tick"></span><span>6. Many boxes</span></a></li><li><a class="" href="07-moving.html" data-lesson-id="07-moving"><span class="tick"></span><span>7. Moving the player</span></a></li><li><a class="" href="08-enemies.html" data-lesson-id="08-enemies"><span class="tick"></span><span>8. Game state and enemies</span></a></li><li><a class="" href="09-shooting.html" data-lesson-id="09-shooting"><span class="tick"></span><span>9. Shooting</span></a></li><li><a class="" href="10-waves.html" data-lesson-id="10-waves"><span class="tick"></span><span>10. Waves and randomness</span></a></li><li><a class="" href="11-winning-losing.html" data-lesson-id="11-winning-losing"><span class="tick"></span><span>11. Getting hurt, game over, restart</span></a></li><li><a class="" href="12-whole-picture.html" data-lesson-id="12-whole-picture"><span class="tick"></span><span>12. The whole picture</span></a></li><li><a class="" href="13-symbols.html" data-lesson-id="13-symbols"><span class="tick"></span><span>13. Reading Nox ownership symbols</span></a></li><li><a class="current" href="14-debugging.html" data-lesson-id="14-debugging"><span class="tick"></span><span>14. Debugging Nox</span></a></li></ol></aside>
+<main>
+<h1>14. Debugging Nox</h1>
+<p class="lede">Most of your time with a new language goes to reading its error messages. Nox's are specific, and most of them name the line, the cause and a fix. This lesson is a field guide to the ones this game will show you, and to the ways SDL calls can go wrong that the compiler cannot see.</p>
+
+<div class="can">
+<strong>After this lesson you can</strong>
+<ul>
+<li>Check a project, explain a code, and run a checked build, from the command line.</li>
+<li>Recognise the common diagnostics on sight and fix them.</li>
+<li>Know what <code>unsafe</code> does and does not protect you from when you call SDL.</li>
+</ul>
+</div>
+
+<h2>The four commands</h2>
+<table class="plain">
+<tr><th>Command</th><th>Use it to</th></tr>
+<tr><td><code>nox check</code></td><td>Type-check and report every error and warning without building. Run it in your project folder (it finds <code>nox.json</code>) after every few edits. It also prints the typed model of your program after the diagnostics, which is long: look at the lines that start with <code>error</code> or <code>warning</code>.</td></tr>
+<tr><td><code>nox explain NOX0396</code></td><td>Print a code's page: what it means, an example and the fix.</td></tr>
+<tr><td><code>nox run --checked</code> or <code>nox build --checked</code></td><td>Build with run-time checks. According to Nox's own notes, it traps a double delete, a use after delete and a stale borrow at run time. Use it while developing; leave it off for the version you time.</td></tr>
+<tr><td><code>nox fmt</code> (and <code>--check</code>)</td><td>Format your files, or list the ones that are not formatted. Run it before you commit.</td></tr>
+</table>
+<p>Real output of <code>nox explain NOX0396</code>:</p>
+<pre class="readout"># Mutable borrow of immutable storage
+
+A `T~*` lets its holder change what it points to, so it can only come from mutable storage, another `T~*`, or an owner `T*!`.
+
+## Example
+
+F :: (e: Entity*) -&gt; void { editor: Entity~* = e; }
+
+## Fix
+
+Take the shared borrow as `Entity*`, or start from mutable storage.</pre>
+
+<h2>Diagnostic decoder</h2>
+<p>Every program below was written to fail in one way. Each diagnostic is what <code>nox check</code> printed for it, unedited. Pick a code to see the program, the message, what it means and the fix. The first four are ones you will hit in your first hour.</p>
+<div class="widget" id="diagnostic-decoder"><h3>Click a code</h3></div>
+
+<h2>Reading a diagnostic</h2>
+<p>Take this one, which is real output:</p>
+<div class="codebox"><div class="cap"><span class="file">errors/immutable-lent-mutably.nox · a mutable borrow of an immutable variable</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Enemy</span> :: <span class="tk-kw">struct</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    health<span class="tk-sym">~</span> i32 = <span class="tk-num">3</span>;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s"><span class="tk-ty">Hurt</span> :: (enemy: <span class="tk-ty">Enemy</span><span class="tk-sym">~*</span>) <span class="tk-sym">-&gt;</span> void {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    enemy<span class="tk-sym">-&gt;</span>health -= <span class="tk-num">1</span>;</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="10"><span class="g">10</span><span class="m"></span><span class="s">    enemy: <span class="tk-ty">Enemy</span> = <span class="tk-ty">Enemy</span> { };</span></div><div class="cl" data-n="11"><span class="g">11</span><span class="m"></span><span class="s">    <span class="tk-ty">Hurt</span>(enemy);</span></div><div class="cl" data-n="12"><span class="g">12</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="13"><span class="g">13</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag error"><div class="cap">error from nox check</div><pre>error[NOX0396]: a mutable borrow &#x27;Enemy~*&#x27; needs mutable storage, but &#x27;enemy&#x27; is immutable
+  --&gt; immutable-lent-mutably.nox:11:10
+   |
+11 |     Hurt(enemy);
+   |          ^^^^^</pre></div>
+<ol>
+<li><strong>The code and headline</strong> (<code>error[NOX0396]: …</code>): the code is stable, so you can search for it or run <code>nox explain</code> on it.</li>
+<li><strong>The arrow</strong> (<code>--&gt; file:line:column</code>) points to the place.</li>
+<li><strong>The snippet</strong> underlines the exact expression: here, <code>enemy</code> at the call.</li>
+<li><strong>Related lines</strong> (some diagnostics) point at where something was declared, moved or borrowed. NOX0459 and NOX0471 show two or three places because the mistake is a relationship between them.</li>
+<li><strong>help</strong> says what to change. Read it before deciding. Sometimes the right fix is the other one: here, either declare <code>enemy~</code>, or ask <code>Hurt</code> for <code>Enemy*</code> if it does not need to change anything.</li>
+</ol>
+
+<h2>Warnings that are really bugs</h2>
+<p>Two diagnostics are <strong>warnings</strong>: the program still builds. Treat them as errors.</p>
+<div class="codebox"><div class="cap"><span class="file">errors/forgot-delete.nox · a leak: the program builds with a warning</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Enemy</span> :: <span class="tk-kw">struct</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    health<span class="tk-sym">~</span> i32 = <span class="tk-num">3</span>;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    boss := <span class="tk-kw">new</span> <span class="tk-ty">Enemy</span> { health: <span class="tk-num">50</span> };</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">    print(boss<span class="tk-sym">-&gt;</span>health);</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag warning"><div class="cap">warning from nox check</div><pre>warning[NOX0444]: &#x27;boss&#x27; may still own its allocation here, and nothing deletes it
+ --&gt; forgot-delete.nox:8:5
+  |
+6 |     boss := new Enemy { health: 50 };
+  |     -------------------------------- &#x27;boss&#x27; is declared here
+...
+8 |     return 0;
+  |     ^^^^^^^^^
+  |
+  = help: add &#x27;defer delete boss;&#x27; after the allocation, or move it to a new owner with &#x27;!&#x27;</pre></div>
+<div class="codebox"><div class="cap"><span class="file">errors/name-hides-library.nox · your name hides a library name</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Enemy</span> :: <span class="tk-kw">struct</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    health<span class="tk-sym">~</span> i32 = <span class="tk-num">3</span>;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s"><span class="tk-ty">Arena</span> :: <span class="tk-kw">namespace</span> {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    <span class="tk-ty">Count</span> :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">        <span class="tk-kw">return</span> <span class="tk-num">1</span>;</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">    }</span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="10"><span class="g">10</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="11"><span class="g">11</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="12"><span class="g">12</span><span class="m"></span><span class="s">    print(<span class="tk-ns">Arena</span>:::<span class="tk-ty">Count</span>());</span></div><div class="cl" data-n="13"><span class="g">13</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="14"><span class="g">14</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag warning"><div class="cap">warning from nox check</div><pre>warning[NOX0921]: &#x27;Arena&#x27; here is &#x27;Arena&#x27;, which hides &#x27;Arena&#x27;
+  --&gt; name-hides-library.nox:12:11
+   |
+ 5 | Arena :: namespace {
+   | ----- &#x27;Arena&#x27; is declared here
+...
+12 |     print(Arena:::Count());
+   |           ^^^^^
+   |
+   = help: write the full path of the one you mean, or rename &#x27;Arena&#x27;</pre></div>
+<p>The second is why the course's namespace is <code>ArenaGame</code> and not <code>Arena</code>: Nox's library already has an <code>Arena</code>, and a program's own declaration wins, so it hides the library's. The compiler says so (NOX0921) instead of silently changing what <code>Arena</code> means.</p>
+
+<h2>When a borrow outlives its owner</h2>
+<p>Nox does not have Rust's strict rule about borrows, but it does follow every borrow to the storage it points into. When something frees or moves that storage and the borrow is used afterwards, you get an error that shows all three places. Here the owner is deleted before the use:</p>
+<div class="codebox"><div class="cap"><span class="file">errors/use-after-delete.nox · use after delete</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Enemy</span> :: <span class="tk-kw">struct</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    health<span class="tk-sym">~</span> i32 = <span class="tk-num">3</span>;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    boss := <span class="tk-kw">new</span> <span class="tk-ty">Enemy</span> { health: <span class="tk-num">50</span> };</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">    view: <span class="tk-ty">Enemy</span>* = boss;</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">    <span class="tk-kw">delete</span> boss;</span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">    print(view<span class="tk-sym">-&gt;</span>health);</span></div><div class="cl" data-n="10"><span class="g">10</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="11"><span class="g">11</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag error"><div class="cap">error from nox check</div><pre>error[NOX0447]: &#x27;view&#x27; borrows the allocation &#x27;boss&#x27; owns, which was deleted
+ --&gt; use-after-delete.nox:9:11
+  |
+7 |     view: Enemy* = boss;
+  |                    ---- &#x27;view&#x27; borrows the allocation &#x27;boss&#x27; owns here
+8 |     delete boss;
+  |     ------------ &#x27;boss&#x27; deleted here
+9 |     print(view-&gt;health);
+  |           ^^^^ &#x27;view&#x27; used here
+  |
+  = help: use &#x27;view&#x27; before line 8, or keep &#x27;boss&#x27; alive until after the last use of &#x27;view&#x27;</pre></div>
+<p>And here <code>push</code> may move the array's memory:</p>
+<div class="codebox"><div class="cap"><span class="file">errors/stale-borrow.nox · a borrow invalidated by push</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Enemy</span> :: <span class="tk-kw">struct</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    health<span class="tk-sym">~</span> i32 = <span class="tk-num">3</span>;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    enemies<span class="tk-sym">~</span> <span class="tk-ty">Array</span>&lt;<span class="tk-ty">Enemy</span>&gt;! = [<span class="tk-ty">Enemy</span> { }];</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">    <span class="tk-kw">defer</span> <span class="tk-kw">delete</span> enemies;</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">    first: <span class="tk-ty">Enemy</span>* = enemies[<span class="tk-num">0</span>];</span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">    enemies.push(<span class="tk-ty">Enemy</span> { });</span></div><div class="cl" data-n="10"><span class="g">10</span><span class="m"></span><span class="s">    print(first<span class="tk-sym">-&gt;</span>health);</span></div><div class="cl" data-n="11"><span class="g">11</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="12"><span class="g">12</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag error"><div class="cap">error from nox check</div><pre>error[NOX0459]: &#x27;first&#x27; borrows &#x27;enemies&#x27;, but &#x27;enemies.push&#x27; may move or free what &#x27;first&#x27; points at
+  --&gt; stale-borrow.nox:10:11
+   |
+ 8 |     first: Enemy* = enemies[0];
+   |                     ---------- &#x27;first&#x27; borrows &#x27;enemies&#x27; here
+ 9 |     enemies.push(Enemy { });
+   |     ------- &#x27;enemies.push&#x27; may move or free &#x27;enemies&#x27; here
+10 |     print(first-&gt;health);
+   |           ^^^^^ &#x27;first&#x27; used here
+   |
+   = help: use &#x27;first&#x27; before line 9, keep an index into &#x27;enemies&#x27; instead of a borrow, copy the element out, or borrow the element again after line 9</pre></div>
+<p>Where the compiler cannot see it (for example through several function calls, or through a raw pointer from C), <code>--checked</code> is the second line of defence at run time. I did not find a small program the compiler lets through that traps under <code>--checked</code>, so I cannot show you a real trap message; build your own with <code>--checked</code> and see.</p>
+
+<h2>Calling SDL: what the compiler cannot check</h2>
+<p><code>unsafe</code> says "I have checked this myself". Inside it, Nox does not know that SDL's C functions behave. These are the ones this game meets, all of which the course code already guards against:</p>
+<table class="plain">
+<tr><th>Pitfall</th><th>What happens</th><th>What the course does</th></tr>
+<tr><td>A C function returns <code>null</code> on failure</td><td>The next call crashes or does nothing.</td><td>Every create call is followed by an <code>if x == null</code> and <code>ReportSdlError</code>, which prints <code>SDL_GetError()</code>.</td></tr>
+<tr><td>A C string from SDL</td><td>It is a raw pointer SDL owns; keeping it past the next SDL call may be wrong.</td><td><code>copyCString</code> copies it into a Nox <code>string!</code> that you delete.</td></tr>
+<tr><td>A struct passed to C with the wrong layout</td><td>The GPU reads garbage with no error.</td><td>The vertex stride (36 bytes) is a named constant, <code>VERTEX_STRIDE_BYTES</code>, next to the nine-float vertex struct it describes. The offsets (0, 12, 24) and the uniform size (128) are written in the pipeline and <code>DrawBox</code>; if you change the struct, change them too.</td></tr>
+<tr><td>Uniform data follows std140</td><td>Its padding rules differ from a Nox struct's (a <code>vec3</code>, for example, aligns like a <code>vec4</code>). Two <code>mat4</code>s need no padding.</td><td>The uniform block is two matrices only. If you add fields, read SDL's note on std140 first.</td></tr>
+<tr><td>A null swapchain texture</td><td>SDL's header says it can happen without an error (for example, minimised).</td><td><code>DrawFrame</code> cancels and returns <code>true</code>.</td></tr>
+<tr><td>Cancelling after acquiring the swapchain texture</td><td>SDL documents this as an error.</td><td>Only cancel before the acquire.</td></tr>
+<tr><td>Releasing the same thing twice, or in the wrong order</td><td>A crash on exit.</td><td><code>Shutdown</code> checks each pointer for null, releases its own resources before the device and is safe to call after a half-finished <code>Start</code>.</td></tr>
+</table>
+<p>The one the compiler does catch is forgetting <code>unsafe</code> altogether:</p>
+<div class="codebox"><div class="cap"><span class="file">errors/foreign-without-unsafe.nox · a C call outside unsafe</span><span class="state wrong">does not compile, on purpose</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">LibM</span> :: <span class="tk-kw">foreign</span> <span class="tk-str">&quot;m&quot;</span> {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    sqrtf :: (value: f32) <span class="tk-sym">-&gt;</span> f32;</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    print(<span class="tk-ns">LibM</span>:::sqrtf(<span class="tk-num">16.0f</span>));</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<div class="diag error"><div class="cap">error from nox check</div><pre>error[NOX0439]: &#x27;sqrtf&#x27; is a foreign function, so calling it needs an &#x27;unsafe&#x27; block
+ --&gt; foreign-without-unsafe.nox:6:11
+  |
+6 |     print(LibM:::sqrtf(16.0f));
+  |           ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: wrap the call in &#x27;unsafe { … }&#x27;, ideally inside a small safe function</pre></div>
+<p>The help line is good advice: keep each <code>unsafe</code> block around one call or one short sequence, inside a small safe function, so the unchecked part stays small. A GPU driver may also print its own validation messages, outside Nox's control. Read those too.</p>
+
+<h2>A routine that works</h2>
+<ol>
+<li>Edit a little. Run <code>nox check</code>. Fix the first error first, because later ones are often fallout.</li>
+<li>If the code is unfamiliar, <code>nox explain CODE</code>.</li>
+<li>Run with <code>nox run --checked</code> while developing.</li>
+<li>For a wrong picture, test the maths without a window first: lesson 4's <code>matrix-demo.nox</code> and lesson 11's tests run with no SDL at all. A bug you can reproduce in a test is half fixed.</li>
+<li>Before a commit: <code>nox fmt</code>, <code>nox check</code>, <code>nox test</code>.</li>
+</ol>
+
+<div class="callout mistake">
+<span class="label">Common mistake</span>
+<p>Silencing a diagnostic instead of reading it: adding <code>~</code> everywhere for NOX0396, a <code>default</code> arm for NOX0415, or an extra <code>unsafe</code> block around everything for NOX0439. Each makes the message go away and gives up the thing that message was protecting. Ask first: who should own it, who may change it, did I really cover every phase?</p>
+</div>
+
+<div class="callout try">
+<span class="label">Exercise for your own project</span>
+<p>Break your own code on purpose, one error at a time, and match each message to a code in the decoder above: remove an <code>f</code> from a float, drop a <code>~</code> from a variable you lend, delete a <code>defer delete</code>, add a variant to <code>Phase</code> without handling it. Then run <code>nox explain</code> on each code and compare it with what you saw.</p>
+</div>
+
+<h2>How to know it worked</h2>
+<ul class="check-list">
+<li>You can name the cause of NOX0390, NOX0396, NOX0442, NOX0444 and NOX0471 from the headline alone.</li>
+<li>Your project passes <code>nox check</code> with no warnings and <code>nox fmt --check</code> with no output.</li>
+<li>Everything on this page marked as a diagnostic is real compiler output from the Nox build in this environment (a prototype checkout, so wording may move on).</li>
+</ul>
+
+<div class="pager"><a class="btn" href="13-symbols.html">← Reading Nox ownership symbols</a><button class="btn" id="mark-done" data-lesson-id="14-debugging">Mark this lesson done</button><a class="btn primary" href="index.html">Back to the start</a></div>
+</main>
+</div>
+<script src="course.js"></script>
+<script src="widgets/diagnostics-data.js"></script><script src="widgets/diagnostics.js"></script>
+</body>
+</html>

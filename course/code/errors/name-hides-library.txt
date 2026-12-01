@@ -1,0 +1,10 @@
+warning[NOX0921]: 'Arena' here is 'Arena', which hides 'Arena'
+  --> name-hides-library.nox:12:11
+   |
+ 5 | Arena :: namespace {
+   | ----- 'Arena' is declared here
+...
+12 |     print(Arena:::Count());
+   |           ^^^^^
+   |
+   = help: write the full path of the one you mean, or rename 'Arena'

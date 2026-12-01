@@ -1,0 +1,7 @@
+error[NOX0307]: 'Enemy*!' is a pointer, so reach its members with '->'
+ --> dot-on-pointer.nox:8:11
+  |
+8 |     print(boss.health);
+  |           ^^^^^^^^^^^
+  |
+  = help: write '…->health'

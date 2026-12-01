@@ -1,0 +1,8 @@
+LibM :: foreign "m" {
+    sqrtf :: (value: f32) -> f32;
+}
+
+main :: () -> i32 {
+    print(LibM:::sqrtf(16.0f));
+    return 0;
+}

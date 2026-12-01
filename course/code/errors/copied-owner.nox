@@ -1,0 +1,10 @@
+Enemy :: struct {
+    health~ i32 = 3;
+}
+
+main :: () -> i32 {
+    boss := new Enemy { health: 50 };
+    copyOfBoss := boss;
+    delete copyOfBoss;
+    return 0;
+}

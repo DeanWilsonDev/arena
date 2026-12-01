@@ -1,0 +1,4 @@
+main :: () -> i32 {
+    speed := 7.0;
+    return 0;
+}

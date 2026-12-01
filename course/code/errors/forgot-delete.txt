@@ -1,0 +1,10 @@
+warning[NOX0444]: 'boss' may still own its allocation here, and nothing deletes it
+ --> forgot-delete.nox:8:5
+  |
+6 |     boss := new Enemy { health: 50 };
+  |     -------------------------------- 'boss' is declared here
+...
+8 |     return 0;
+  |     ^^^^^^^^^
+  |
+  = help: add 'defer delete boss;' after the allocation, or move it to a new owner with '!'

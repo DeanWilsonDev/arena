@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where things are · Nox arena course</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">Nox arena course</a>
+<span class="spacer"></span>
+<span id="progress-summary" class="badge"></span>
+<button id="theme-toggle" type="button">Light / dark</button>
+</header>
+<div class="layout">
+<aside class="side"><ol><li><a class="" href="01-window.html" data-lesson-id="01-window"><span class="tick"></span><span>1. A window that opens and closes</span></a></li><li><a class="" href="02-first-frame.html" data-lesson-id="02-first-frame"><span class="tick"></span><span>2. Drawing the first frame</span></a></li><li><a class="" href="03-time.html" data-lesson-id="03-time"><span class="tick"></span><span>3. Time</span></a></li><li><a class="current" href="04-coordinates.html" data-lesson-id="04-coordinates"><span class="tick"></span><span>4. Where things are</span></a></li><li><a class="" href="05-first-cube.html" data-lesson-id="05-first-cube"><span class="tick"></span><span>5. The first cube</span></a></li><li><a class="" href="06-many-boxes.html" data-lesson-id="06-many-boxes"><span class="tick"></span><span>6. Many boxes</span></a></li><li><a class="" href="07-moving.html" data-lesson-id="07-moving"><span class="tick"></span><span>7. Moving the player</span></a></li><li><a class="" href="08-enemies.html" data-lesson-id="08-enemies"><span class="tick"></span><span>8. Game state and enemies</span></a></li><li><a class="" href="09-shooting.html" data-lesson-id="09-shooting"><span class="tick"></span><span>9. Shooting</span></a></li><li><a class="" href="10-waves.html" data-lesson-id="10-waves"><span class="tick"></span><span>10. Waves and randomness</span></a></li><li><a class="" href="11-winning-losing.html" data-lesson-id="11-winning-losing"><span class="tick"></span><span>11. Getting hurt, game over, restart</span></a></li><li><a class="" href="12-whole-picture.html" data-lesson-id="12-whole-picture"><span class="tick"></span><span>12. The whole picture</span></a></li><li><a class="" href="13-symbols.html" data-lesson-id="13-symbols"><span class="tick"></span><span>13. Reading Nox ownership symbols</span></a></li><li><a class="" href="14-debugging.html" data-lesson-id="14-debugging"><span class="tick"></span><span>14. Debugging Nox</span></a></li></ol></aside>
+<main>
+<h1>4. Where things are</h1>
+<p class="lede">Before the first cube you need to know where things are. A matrix is a recipe for moving points. Three of them, multiplied together, take a corner of a cube from its own little coordinate system to a pixel on your screen. This lesson makes you able to read and change that chain, with a playground that uses the same maths as Nox's <code>Mat4</code>.</p>
+
+<div class="can">
+<strong>After this lesson you can</strong>
+<ul>
+<li>Say which way x, y and z point in the game, and why "up" on screen is world -z.</li>
+<li>Explain model, view and projection, and the order they multiply in.</li>
+<li>Build the camera for a top-down view, and keep cubes square when the window is resized.</li>
+</ul>
+</div>
+
+<h2>The idea: three changes of coordinates</h2>
+<p>The cube mesh (lesson 5) is described around its own centre, from -0.5 to 0.5 on each axis. That is <strong>model space</strong>. The same mesh draws the floor, the player and every enemy, so something has to place each one. Three steps do it:</p>
+<table class="plain">
+<tr><th>Step</th><th>Matrix</th><th>Takes you from, to</th><th>In the game</th></tr>
+<tr><td>1. place the object</td><td><strong>model</strong>, from <code>Mat4:::translation</code>, <code>rotationY</code> and <code>scale</code></td><td>model space to <strong>world space</strong>, one shared coordinate system for the whole arena</td><td>one per box, built by <code>Transforms</code></td></tr>
+<tr><td>2. place the camera</td><td><strong>view</strong>, from <code>Mat4:::lookAt(eye, target, up)</code></td><td>world space to <strong>camera space</strong>, where the camera is at the origin looking down its own -z</td><td>one per frame</td></tr>
+<tr><td>3. squash for the screen</td><td><strong>projection</strong>, from <code>Mat4:::perspective</code></td><td>camera space to <strong>clip space</strong>; after dividing by <code>w</code>, x and y run -1 to 1 and depth runs 0 to 1</td><td>one per frame; depends on the window's shape</td></tr>
+</table>
+
+<h3>Facts the code relies on</h3>
+<ul>
+<li><strong>Right-handed, y up.</strong> In this game the ground is the x-z plane and y is height. The camera sits above the arena looking down with <code>up = (0, 0, -1)</code>, so <strong>world -z is up on the screen</strong> and +x is to the right. Moving "forward" is -z.</li>
+<li><strong>Column-major.</strong> A <code>Mat4</code>'s 16 numbers are stored column by column. <code>elements[12]</code>, <code>[13]</code> and <code>[14]</code> are the translation (checked below). The shader, which also reads columns, gets the same bytes with no transposing.</li>
+<li><strong>Depth 0 to 1.</strong> Near plane maps to 0 and far plane to 1. SDL's header says normalised device coordinates run -1 to 1 in x and y and 0 to 1 in z, and that SDL converts for Vulkan. <code>Mat4:::perspective</code> is built for exactly that range.</li>
+<li><strong>Order.</strong> <code>a * b</code> applies <code>b</code> first. <code>projection * view * model</code> applied to a point means model, then view, then projection. That is why <code>Transforms</code> multiplies <code>translation * rotationY * scale</code>: scale first, then spin about the cube's own centre, then move.</li>
+<li><strong>The divide by w.</strong> The perspective matrix writes the distance into <code>w</code>. The GPU divides x, y and z by <code>w</code> after the vertex shader, which is what makes far things small.</li>
+</ul>
+
+<h2>Check the numbers: a Nox program that prints each space</h2>
+<p>This runs with <code>nox run snippets/matrix-demo.nox</code>. The corner starts at (0.5, 0.5, 0.5) in model space, on a cube centred at (3, 0.5, -2):</p>
+<div class="codebox"><div class="cap"><span class="file">snippets/matrix-demo.nox · run it: nox run snippets/matrix-demo.nox</span><span class="state ok">passes nox check</span></div><pre><div class="cl" data-n="1"><span class="g">1</span><span class="m"></span><span class="s"><span class="tk-ty">Describe</span> :: (label: string, point: <span class="tk-ty">Vec3</span>) <span class="tk-sym">-&gt;</span> void {</span></div><div class="cl" data-n="2"><span class="g">2</span><span class="m"></span><span class="s">    print(<span class="tk-str">`${label}: x ${point.x:.3f}  y ${point.y:.3f}  z ${point.z:.3f}`</span>);</span></div><div class="cl" data-n="3"><span class="g">3</span><span class="m"></span><span class="s">}</span></div><div class="cl" data-n="4"><span class="g">4</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="5"><span class="g">5</span><span class="m"></span><span class="s">main :: () <span class="tk-sym">-&gt;</span> i32 {</span></div><div class="cl" data-n="6"><span class="g">6</span><span class="m"></span><span class="s">    eye := <span class="tk-ty">Vec3</span> { y: <span class="tk-num">22.0f</span> };</span></div><div class="cl" data-n="7"><span class="g">7</span><span class="m"></span><span class="s">    view := <span class="tk-ns">Mat4</span>:::lookAt(eye, <span class="tk-ty">Vec3</span> { }, <span class="tk-ty">Vec3</span> { z: -<span class="tk-num">1.0f</span> });</span></div><div class="cl" data-n="8"><span class="g">8</span><span class="m"></span><span class="s">    projection := <span class="tk-ns">Mat4</span>:::perspective(<span class="tk-num">0.8f</span>, <span class="tk-num">960.0f</span> / <span class="tk-num">640.0f</span>, <span class="tk-num">0.1f</span>, <span class="tk-num">100.0f</span>);</span></div><div class="cl" data-n="9"><span class="g">9</span><span class="m"></span><span class="s">    viewProjection := projection * view;</span></div><div class="cl" data-n="10"><span class="g">10</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="11"><span class="g">11</span><span class="m"></span><span class="s">    model := <span class="tk-ns">Mat4</span>:::translation(<span class="tk-ty">Vec3</span> { x: <span class="tk-num">3.0f</span>, y: <span class="tk-num">0.5f</span>, z: -<span class="tk-num">2.0f</span> }) * <span class="tk-ns">Mat4</span>:::scale(<span class="tk-ty">Vec3</span> { x: <span class="tk-num">1.0f</span>, y: <span class="tk-num">1.0f</span>, z: <span class="tk-num">1.0f</span> });</span></div><div class="cl" data-n="12"><span class="g">12</span><span class="m"></span><span class="s">    corner := <span class="tk-ty">Vec3</span> { x: <span class="tk-num">0.5f</span>, y: <span class="tk-num">0.5f</span>, z: <span class="tk-num">0.5f</span> };</span></div><div class="cl" data-n="13"><span class="g">13</span><span class="m"></span><span class="s"></span></div><div class="cl" data-n="14"><span class="g">14</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;model space corner  &quot;</span>, corner);</span></div><div class="cl" data-n="15"><span class="g">15</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;world space corner  &quot;</span>, model.transformPoint(corner));</span></div><div class="cl" data-n="16"><span class="g">16</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;camera space corner &quot;</span>, (view * model).transformPoint(corner));</span></div><div class="cl" data-n="17"><span class="g">17</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;clip space (divided)&quot;</span>, (viewProjection * model).transformPoint(corner));</span></div><div class="cl" data-n="18"><span class="g">18</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;camera origin       &quot;</span>, view.transformPoint(<span class="tk-ty">Vec3</span> { }));</span></div><div class="cl" data-n="19"><span class="g">19</span><span class="m"></span><span class="s">    <span class="tk-ty">Describe</span>(<span class="tk-str">&quot;far ground point    &quot;</span>, viewProjection.transformPoint(<span class="tk-ty">Vec3</span> { x: <span class="tk-num">8.0f</span>, z: -<span class="tk-num">8.0f</span> }));</span></div><div class="cl" data-n="20"><span class="g">20</span><span class="m"></span><span class="s">    print(<span class="tk-str">`translation sits in elements 12 to 14: ${model.elements[12]:.1f} ${model.elements[13]:.1f} ${model.elements[14]:.1f}`</span>);</span></div><div class="cl" data-n="21"><span class="g">21</span><span class="m"></span><span class="s">    <span class="tk-kw">return</span> <span class="tk-num">0</span>;</span></div><div class="cl" data-n="22"><span class="g">22</span><span class="m"></span><span class="s">}</span></div></pre></div>
+<pre class="readout">model space corner  : x 0.500  y 0.500  z 0.500
+world space corner  : x 3.500  y 1.000  z -1.500
+camera space corner : x 3.500  y 1.500  z -21.000
+clip space (divided): x 0.263  y 0.169  z 0.996
+camera origin       : x 0.000  y 0.000  z -22.000
+far ground point    : x 0.573  y 0.860  z 0.996
+translation sits in elements 12 to 14: 3.0 0.5 -2.0</pre>
+<p>That output is real. Read it as a story: the corner moves to (3.5, 1, -1.5) in the world; seen from the camera it is 21 units ahead (-21 in camera z, because the camera looks down its own -z) and 1.5 up (world -z is up on screen); after projection it is a little right of and above the screen centre, and its depth 0.996 is close to 1 because the far plane is 100 away and the camera is high.</p>
+
+<div class="widget" id="matrix-widget">
+<h3>Playground: model, view and projection</h3>
+<p style="margin-top:0">Move, spin and scale the green cube, raise the camera, change the field of view, and resize the "window". The numbers below the picture are the same matrices <code>nox run</code> printed above (I ported <code>Mat4:::lookAt</code>, <code>perspective</code>, <code>translation</code>, <code>scale</code>, <code>rotationY</code> and the product to JavaScript and compared them with that Nox output). Change the window width and watch the cube: it never stretches.</p>
+<div class="controls" id="matrix-controls"></div>
+<canvas id="matrix-canvas" width="640" height="400" style="border:1px solid var(--border); border-radius:6px"></canvas>
+<pre class="readout" id="matrix-readout" style="white-space:pre-wrap"></pre>
+</div>
+
+<p>The next lesson turns this into code: <code>ViewProjection</code> builds the camera matrix and <code>Transforms</code> builds each box's matrices. Until then, play with the numbers.</p>
+
+<div class="callout mistake">
+<span class="label">Common mistake</span>
+<p>Multiplying in the wrong order. <code>view * projection * model</code> compiles and draws garbage, because <code>*</code> on matrices is not commutative. Read a product from the right: the thing nearest the point happens first.</p>
+<p>The second: forgetting to recompute the aspect ratio after a resize and getting stretched cubes, or using integer division and getting an aspect of exactly 1 or 0 (<code>f32(width) / f32(height)</code> converts first).</p>
+</div>
+
+<div class="callout try">
+<span class="label">Exercise for your own project</span>
+<p>When you write <code>ViewProjection</code> in the next lesson, change <code>CAMERA_HEIGHT</code> and <code>FIELD_OF_VIEW_RADIANS</code> until the whole arena (half size 8) just fits at your window size. Then try an eye of (0, 22, 8) so the camera tilts, and see which direction "up" now means. Finally, swap the two operands of <code>projection * view</code> and read what you get.</p>
+</div>
+
+<h2>How to know it worked</h2>
+<ul class="check-list">
+<li>The playground's corner appears on screen exactly where the picture says, and you can say why its clip-space w is its distance from the camera.</li>
+<li>Your cube is a square from above when you resize the window.</li>
+<li>You can say which direction the player moves on screen for a key that decreases z.</li>
+<li>Not verified here: the picture on a real GPU. The matrices and printed numbers are, because <code>nox run</code> printed them.</li>
+</ul>
+
+<div class="pager"><a class="btn" href="03-time.html">← Time</a><button class="btn" id="mark-done" data-lesson-id="04-coordinates">Mark this lesson done</button><a class="btn primary" href="05-first-cube.html">The first cube →</a></div>
+</main>
+</div>
+<script src="course.js"></script>
+<script src="widgets/matrix-math.js"></script><script src="widgets/matrices.js"></script>
+</body>
+</html>

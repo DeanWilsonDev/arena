@@ -1,0 +1,28 @@
+STEP_PER_FRAME_AT_60 :: 0.0833f;
+SPEED_PER_SECOND :: 5.0f;
+LONGEST_FRAME_SECONDS :: 0.1f;
+
+DistanceAfterOneSecond :: (framesPerSecond: i32, useElapsedSeconds: bool) -> f32 {
+    distance~ f32 = 0.0f;
+    elapsedSeconds := 1.0f / f32(framesPerSecond);
+    for (frame~ i32 = 0; frame < framesPerSecond; frame++) {
+        distance += useElapsedSeconds ? SPEED_PER_SECOND * elapsedSeconds : STEP_PER_FRAME_AT_60;
+    }
+    return distance;
+}
+
+DistanceInStalledFrame :: (stallSeconds: f32, capped: bool) -> f32 {
+    elapsedSeconds := capped ? Math:::min(stallSeconds, LONGEST_FRAME_SECONDS) : stallSeconds;
+    return SPEED_PER_SECOND * elapsedSeconds;
+}
+
+main :: () -> i32 {
+    rates: i32[4] = [30, 60, 144, 240];
+    for framesPerSecond in rates {
+        fixedStep := DistanceAfterOneSecond(framesPerSecond, false);
+        withTime := DistanceAfterOneSecond(framesPerSecond, true);
+        print(`${framesPerSecond} fps: per-frame step ${fixedStep:.2f}, speed * elapsedSeconds ${withTime:.2f}`);
+    }
+    print(`a 2 second stall moves ${DistanceInStalledFrame(2.0f, false):.2f} uncapped, ${DistanceInStalledFrame(2.0f, true):.2f} capped`);
+    return 0;
+}

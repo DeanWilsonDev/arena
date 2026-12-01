@@ -1,0 +1,265 @@
+Rng :: import Rng;
+Collision :: import Collision;
+
+Phase :: enum {
+    Playing,
+    Intermission(secondsRemaining: f32),
+    GameOver(finalScore: i32),
+}
+
+HeldKeys :: struct {
+    moveLeft~ bool = false;
+    moveRight~ bool = false;
+    moveForward~ bool = false;
+    moveBackward~ bool = false;
+    firing~ bool = false;
+    restart~ bool = false;
+}
+
+Player :: struct {
+    position~ Vec3 = Vec3 { };
+    facing~ Vec3 = Vec3 { z: -1.0f };
+    health~ i32 = 5;
+    fireCooldownSeconds~ f32 = 0.0f;
+    invulnerableSeconds~ f32 = 0.0f;
+    speedPerSecond: f32 = 7.0f;
+    halfSize: f32 = 0.5f;
+}
+
+Enemy :: struct {
+    position~ Vec3 = Vec3 { };
+    speedPerSecond: f32 = 2.0f;
+    halfSize: f32 = 0.5f;
+
+    StepToward ~: (target: Vec3, elapsedSeconds: f32) -> void {
+        toTarget := Vec3 { x: target.x - position.x, z: target.z - position.z };
+        position = position + toTarget.normalized() * (speedPerSecond * elapsedSeconds);
+    }
+}
+
+Bullet :: struct {
+    position~ Vec3 = Vec3 { };
+    velocity: Vec3;
+    secondsLeft~ f32 = 1.2f;
+    radius: f32 = 0.2f;
+}
+
+GameState :: struct {
+    phase~ Phase = Phase:::Playing;
+    player~ Player = Player { };
+    enemies~ Array<Enemy>! = [];
+    bullets~ Array<Bullet>! = [];
+    waveNumber~ i32 = 0;
+    score~ i32 = 0;
+    random~ Rng = Rng { };
+}
+
+Game :: namespace {
+    ARENA_HALF_SIZE :: 8.0f;
+    BULLET_SPEED :: 16.0f;
+    FIRE_INTERVAL_SECONDS :: 0.25f;
+    INVULNERABLE_SECONDS :: 1.0f;
+    INTERMISSION_SECONDS :: 2.0f;
+    KILL_SCORE :: 10;
+
+    Restart :: (state: GameState~*) -> void {
+        state->enemies.clear();
+        state->bullets.clear();
+        state->player = Player { };
+        state->waveNumber = 0;
+        state->score = 0;
+        state->phase = Phase:::Intermission(1.0f);
+    }
+
+    Release :: (state: GameState~*) -> void {
+        delete state->enemies;
+        delete state->bullets;
+    }
+
+    MoveDirection :: (keys: HeldKeys) -> Vec3 {
+        horizontal := (keys.moveRight ? 1.0f : 0.0f) - (keys.moveLeft ? 1.0f : 0.0f);
+        depth := (keys.moveBackward ? 1.0f : 0.0f) - (keys.moveForward ? 1.0f : 0.0f);
+        return Vec3 { x: horizontal, z: depth }.normalized();
+    }
+
+    MovePlayer :: (player: Player~*, keys: HeldKeys, elapsedSeconds: f32) -> void {
+        direction := MoveDirection(keys);
+        if direction.length() > 0.0f {
+            player->facing = direction;
+        }
+        moved := player->position + direction * (player->speedPerSecond * elapsedSeconds);
+        limit := ARENA_HALF_SIZE - player->halfSize;
+        player->position = Vec3 {
+            x: Math:::clamp(moved.x, -limit, limit),
+            z: Math:::clamp(moved.z, -limit, limit)
+        };
+    }
+
+    TryFire :: (state: GameState~*, keys: HeldKeys) -> void {
+        guard keys.firing && state->player.fireCooldownSeconds <= 0.0f;
+        state->bullets.push(Bullet {
+            position: state->player.position,
+            velocity: state->player.facing * BULLET_SPEED
+        });
+        state->player.fireCooldownSeconds = FIRE_INTERVAL_SECONDS;
+    }
+
+    StepBullets :: (state: GameState~*, elapsedSeconds: f32) -> void {
+        index~ usize = 0;
+        while index < state->bullets.length() {
+            bullet := state->bullets[index];
+            moved := Bullet {
+                position: bullet.position + bullet.velocity * elapsedSeconds,
+                velocity: bullet.velocity,
+                secondsLeft: bullet.secondsLeft - elapsedSeconds
+            };
+            if moved.secondsLeft <= 0.0f || !Collision:::InsideSquare(
+                moved.position,
+                ARENA_HALF_SIZE
+            ) {
+                state->bullets.swapRemove(index);
+            } else {
+                state->bullets[index] = moved;
+                index += 1;
+            }
+        }
+    }
+
+    StepEnemies :: (state: GameState~*, elapsedSeconds: f32) -> void {
+        target := state->player.position;
+        index~ usize = 0;
+        while index < state->enemies.length() {
+            enemy~ Enemy = state->enemies[index];
+            enemy.StepToward(target, elapsedSeconds);
+            state->enemies[index] = enemy;
+            index += 1;
+        }
+    }
+
+    BulletKillsEnemy :: (state: GameState~*, bullet: Bullet) -> bool {
+        enemyIndex~ usize = 0;
+        while enemyIndex < state->enemies.length() {
+            enemy := state->enemies[enemyIndex];
+            if Collision:::CirclesOverlap(
+                bullet.position,
+                bullet.radius,
+                enemy.position,
+                enemy.halfSize
+            ) {
+                state->enemies.swapRemove(enemyIndex);
+                state->score += KILL_SCORE;
+                return true;
+            }
+            enemyIndex += 1;
+        }
+        return false;
+    }
+
+    ResolveBulletHits :: (state: GameState~*) -> void {
+        bulletIndex~ usize = 0;
+        while bulletIndex < state->bullets.length() {
+            if BulletKillsEnemy(state, state->bullets[bulletIndex]) {
+                state->bullets.swapRemove(bulletIndex);
+            } else {
+                bulletIndex += 1;
+            }
+        }
+    }
+
+    ResolvePlayerHits :: (state: GameState~*) -> void {
+        guard state->player.invulnerableSeconds <= 0.0f;
+        for enemy in state->enemies {
+            touching := Collision:::CirclesOverlap(
+                state->player.position,
+                state->player.halfSize,
+                enemy.position,
+                enemy.halfSize
+            );
+            if touching {
+                state->player.health -= 1;
+                state->player.invulnerableSeconds = INVULNERABLE_SECONDS;
+                return;
+            }
+        }
+    }
+
+    EdgePosition :: (side: u32, along: f32) -> Vec3 {
+        return when side {
+            0 -> Vec3 { x: along, z: -ARENA_HALF_SIZE },
+            1 -> Vec3 { x: along, z: ARENA_HALF_SIZE },
+            2 -> Vec3 { x: -ARENA_HALF_SIZE, z: along },
+            default -> Vec3 { x: ARENA_HALF_SIZE, z: along },
+        };
+    }
+
+    SpawnWave :: (state: GameState~*) -> void {
+        state->waveNumber += 1;
+        enemyCount := 2 + state->waveNumber * 2;
+        speed := Math:::min(1.5f + 0.3f * f32(state->waveNumber), 5.0f);
+        for (spawned~ i32 = 0; spawned < enemyCount; spawned++) {
+            side := state->random.NextU32() % 4;
+            along := state->random.NextBetween(-ARENA_HALF_SIZE, ARENA_HALF_SIZE);
+            state->enemies.push(Enemy {
+                position: EdgePosition(side, along),
+                speedPerSecond: speed
+            });
+        }
+    }
+
+    TickTimers :: (player: Player~*, elapsedSeconds: f32) -> void {
+        player->fireCooldownSeconds = Math:::max(
+            player->fireCooldownSeconds - elapsedSeconds,
+            0.0f
+        );
+        player->invulnerableSeconds = Math:::max(
+            player->invulnerableSeconds - elapsedSeconds,
+            0.0f
+        );
+    }
+
+    UpdatePlaying :: (state: GameState~*, keys: HeldKeys, elapsedSeconds: f32) -> void {
+        MovePlayer(state->player, keys, elapsedSeconds);
+        TickTimers(state->player, elapsedSeconds);
+        TryFire(state, keys);
+        StepBullets(state, elapsedSeconds);
+        StepEnemies(state, elapsedSeconds);
+        ResolveBulletHits(state);
+        ResolvePlayerHits(state);
+        if state->player.health <= 0 {
+            state->phase = Phase:::GameOver(state->score);
+        } else if state->enemies.length() == 0 {
+            state->phase = Phase:::Intermission(INTERMISSION_SECONDS);
+        }
+    }
+
+    Update :: (state: GameState~*, keys: HeldKeys, elapsedSeconds: f32) -> void {
+        when state->phase {
+            Phase:::Playing -> {
+                UpdatePlaying(state, keys, elapsedSeconds);
+            },
+            Phase:::Intermission(secondsRemaining) -> {
+                MovePlayer(state->player, keys, elapsedSeconds);
+                remaining := secondsRemaining - elapsedSeconds;
+                if remaining <= 0.0f {
+                    SpawnWave(state);
+                    state->phase = Phase:::Playing;
+                } else {
+                    state->phase = Phase:::Intermission(remaining);
+                }
+            },
+            Phase:::GameOver(_) -> {
+                if keys.restart {
+                    Restart(state);
+                }
+            },
+        }
+    }
+
+    Describe :: (state: GameState*) -> string! {
+        return when state->phase {
+            Phase:::Playing -> `Arena | wave ${state->waveNumber} | health ${state->player.health} | score ${state->score}`,
+            Phase:::Intermission(secondsRemaining) -> `Arena | wave ${state->waveNumber + 1} in ${secondsRemaining:.1f}s | score ${state->score}`,
+            Phase:::GameOver(finalScore) -> `Game over | score ${finalScore} | press R`,
+        };
+    }
+}

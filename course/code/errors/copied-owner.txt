@@ -1,0 +1,7 @@
+error[NOX0442]: 'Enemy*!' owns its allocation, so it has to be moved, not copied
+ --> copied-owner.nox:7:19
+  |
+7 |     copyOfBoss := boss;
+  |                   ^^^^
+  |
+  = help: move it with 'boss!'

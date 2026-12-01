@@ -1,0 +1,75 @@
+HeldKeys :: struct {
+    moveLeft~ bool = false;
+    moveRight~ bool = false;
+    moveForward~ bool = false;
+    moveBackward~ bool = false;
+}
+
+Player :: struct {
+    position~ Vec3 = Vec3 { };
+    speedPerSecond: f32 = 7.0f;
+    halfSize: f32 = 0.5f;
+}
+
+Enemy :: struct {
+    position~ Vec3 = Vec3 { };
+    speedPerSecond: f32 = 2.0f;
+    halfSize: f32 = 0.5f;
+
+    StepToward ~: (target: Vec3, elapsedSeconds: f32) -> void {
+        toTarget := Vec3 { x: target.x - position.x, z: target.z - position.z };
+        position = position + toTarget.normalized() * (speedPerSecond * elapsedSeconds);
+    }
+}
+
+GameState :: struct {
+    player~ Player = Player { };
+    enemies~ Array<Enemy>! = [];
+}
+
+Game :: namespace {
+    ARENA_HALF_SIZE :: 8.0f;
+
+    Restart :: (state: GameState~*) -> void {
+        state->enemies.clear();
+        state->player = Player { };
+        state->enemies.push(Enemy { position: Vec3 { x: -7.0f, z: -7.0f } });
+        state->enemies.push(Enemy { position: Vec3 { x: 7.0f, z: -7.0f } });
+        state->enemies.push(Enemy { position: Vec3 { x: 0.0f, z: 7.0f }, speedPerSecond: 3.0f });
+    }
+
+    Release :: (state: GameState~*) -> void {
+        delete state->enemies;
+    }
+
+    MoveDirection :: (keys: HeldKeys) -> Vec3 {
+        horizontal := (keys.moveRight ? 1.0f : 0.0f) - (keys.moveLeft ? 1.0f : 0.0f);
+        depth := (keys.moveBackward ? 1.0f : 0.0f) - (keys.moveForward ? 1.0f : 0.0f);
+        return Vec3 { x: horizontal, z: depth }.normalized();
+    }
+
+    MovePlayer :: (player: Player~*, keys: HeldKeys, elapsedSeconds: f32) -> void {
+        moved := player->position + MoveDirection(keys) * (player->speedPerSecond * elapsedSeconds);
+        limit := ARENA_HALF_SIZE - player->halfSize;
+        player->position = Vec3 {
+            x: Math:::clamp(moved.x, -limit, limit),
+            z: Math:::clamp(moved.z, -limit, limit)
+        };
+    }
+
+    StepEnemies :: (state: GameState~*, elapsedSeconds: f32) -> void {
+        target := state->player.position;
+        index~ usize = 0;
+        while index < state->enemies.length() {
+            enemy~ Enemy = state->enemies[index];
+            enemy.StepToward(target, elapsedSeconds);
+            state->enemies[index] = enemy;
+            index += 1;
+        }
+    }
+
+    Update :: (state: GameState~*, keys: HeldKeys, elapsedSeconds: f32) -> void {
+        MovePlayer(state->player, keys, elapsedSeconds);
+        StepEnemies(state, elapsedSeconds);
+    }
+}

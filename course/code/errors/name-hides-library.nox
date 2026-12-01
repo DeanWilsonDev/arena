@@ -1,0 +1,14 @@
+Enemy :: struct {
+    health~ i32 = 3;
+}
+
+Arena :: namespace {
+    Count :: () -> i32 {
+        return 1;
+    }
+}
+
+main :: () -> i32 {
+    print(Arena:::Count());
+    return 0;
+}

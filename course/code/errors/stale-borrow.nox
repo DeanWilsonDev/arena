@@ -1,0 +1,12 @@
+Enemy :: struct {
+    health~ i32 = 3;
+}
+
+main :: () -> i32 {
+    enemies~ Array<Enemy>! = [Enemy { }];
+    defer delete enemies;
+    first: Enemy* = enemies[0];
+    enemies.push(Enemy { });
+    print(first->health);
+    return 0;
+}

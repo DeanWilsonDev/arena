@@ -1,0 +1,5 @@
+error[NOX0396]: a mutable borrow 'Enemy~*' needs mutable storage, but 'enemy' is immutable
+  --> immutable-lent-mutably.nox:11:10
+   |
+11 |     Hurt(enemy);
+   |          ^^^^^

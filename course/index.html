@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here · Nox arena course</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+<a class="brand" href="index.html">Nox arena course</a>
+<span class="spacer"></span>
+<span id="progress-summary" class="badge"></span>
+<button id="theme-toggle" type="button">Light / dark</button>
+</header>
+<div class="layout">
+<aside class="side"><ol><li><a class="" href="01-window.html" data-lesson-id="01-window"><span class="tick"></span><span>1. A window that opens and closes</span></a></li><li><a class="" href="02-first-frame.html" data-lesson-id="02-first-frame"><span class="tick"></span><span>2. Drawing the first frame</span></a></li><li><a class="" href="03-time.html" data-lesson-id="03-time"><span class="tick"></span><span>3. Time</span></a></li><li><a class="" href="04-coordinates.html" data-lesson-id="04-coordinates"><span class="tick"></span><span>4. Where things are</span></a></li><li><a class="" href="05-first-cube.html" data-lesson-id="05-first-cube"><span class="tick"></span><span>5. The first cube</span></a></li><li><a class="" href="06-many-boxes.html" data-lesson-id="06-many-boxes"><span class="tick"></span><span>6. Many boxes</span></a></li><li><a class="" href="07-moving.html" data-lesson-id="07-moving"><span class="tick"></span><span>7. Moving the player</span></a></li><li><a class="" href="08-enemies.html" data-lesson-id="08-enemies"><span class="tick"></span><span>8. Game state and enemies</span></a></li><li><a class="" href="09-shooting.html" data-lesson-id="09-shooting"><span class="tick"></span><span>9. Shooting</span></a></li><li><a class="" href="10-waves.html" data-lesson-id="10-waves"><span class="tick"></span><span>10. Waves and randomness</span></a></li><li><a class="" href="11-winning-losing.html" data-lesson-id="11-winning-losing"><span class="tick"></span><span>11. Getting hurt, game over, restart</span></a></li><li><a class="" href="12-whole-picture.html" data-lesson-id="12-whole-picture"><span class="tick"></span><span>12. The whole picture</span></a></li><li><a class="" href="13-symbols.html" data-lesson-id="13-symbols"><span class="tick"></span><span>13. Reading Nox ownership symbols</span></a></li><li><a class="" href="14-debugging.html" data-lesson-id="14-debugging"><span class="tick"></span><span>14. Debugging Nox</span></a></li></ol></aside>
+<main>
+<h1>Writing a 3D arena game in Nox</h1>
+<p class="lede">A self-paced course that builds a small, deliberately ugly arena survival game from nothing: a window, a clock, a cube, a top-down camera, WASD, enemies that chase in waves, shooting and a game-over screen. Every lesson adds one thing, shows the complete code for that step, and explains every non-obvious line. You type it, run it, change it and make it yours.</p>
+
+<div class="callout">
+<span class="label">How the course works</span>
+<p>The lessons go in order and each one <strong>ends with a program that runs</strong>. Lesson 1 opens a window. Lesson 2 draws a coloured frame. Lesson 3 adds time. Lesson 5 puts a cube on screen. By lesson 11 you have the whole game. A new idea appears only when the code needs it, and it is explained there, with what the plainer alternative would have been.</p>
+<p>Every lesson has the same parts: what you will be able to do, the idea (often with something to poke at), the code with a panel that explains each line, a common mistake, an exercise for your own project, and "how to know it worked".</p>
+<p><strong>Reading the code:</strong> hover over, or click, any highlighted line, and its explanation appears in the panel beside the code. The complete file after each step is in a collapsed section, and the same files are in the <code>code/</code> folder next to these pages, one folder per step.</p>
+</div>
+
+<h2>Lessons</h2>
+<div class="cards"><a class="card" href="01-window.html" data-lesson-id="01-window"><span class="st"></span><span class="n">Lesson 1</span><div class="t">A window that opens and closes</div><div class="d">SDL, a window, the event queue and a loop that runs until you quit. Your first Nox program.</div><span class="tick" hidden></span></a><a class="card" href="02-first-frame.html" data-lesson-id="02-first-frame"><span class="st"></span><span class="n">Lesson 2</span><div class="t">Drawing the first frame</div><div class="d">A GPU device, a swapchain, a command buffer and a render pass that clears the screen.</div><span class="tick" hidden></span></a><a class="card" href="03-time.html" data-lesson-id="03-time"><span class="st"></span><span class="n">Lesson 3</span><div class="t">Time</div><div class="d">Delta time, speed times elapsed seconds, and the 0.1 second cap, with a frame-rate slider.</div><span class="tick" hidden></span></a><a class="card" href="04-coordinates.html" data-lesson-id="04-coordinates"><span class="st"></span><span class="n">Lesson 4</span><div class="t">Where things are</div><div class="d">Coordinates, model, view and projection, with a live 3D playground.</div><span class="tick" hidden></span></a><a class="card" href="05-first-cube.html" data-lesson-id="05-first-cube"><span class="st"></span><span class="n">Lesson 5</span><div class="t">The first cube</div><div class="d">Vertices, shaders, a pipeline, a vertex buffer, a depth texture and one lit cube on screen.</div><span class="tick" hidden></span></a><a class="card" href="06-many-boxes.html" data-lesson-id="06-many-boxes"><span class="st"></span><span class="n">Lesson 6</span><div class="t">Many boxes</div><div class="d">A list of things to draw, one draw call per box, and why the depth buffer matters.</div><span class="tick" hidden></span></a><a class="card" href="07-moving.html" data-lesson-id="07-moving"><span class="st"></span><span class="n">Lesson 7</span><div class="t">Moving the player</div><div class="d">Key events turned into held flags, normalised movement and an arena edge.</div><span class="tick" hidden></span></a><a class="card" href="08-enemies.html" data-lesson-id="08-enemies"><span class="st"></span><span class="n">Lesson 8</span><div class="t">Game state and enemies</div><div class="d">A state struct, owned arrays, methods and enemies that chase the player.</div><span class="tick" hidden></span></a><a class="card" href="09-shooting.html" data-lesson-id="09-shooting"><span class="st"></span><span class="n">Lesson 9</span><div class="t">Shooting</div><div class="d">Bullets, a fire rate, circle collisions, swapRemove and why a for loop cannot remove.</div><span class="tick" hidden></span></a><a class="card" href="10-waves.html" data-lesson-id="10-waves"><span class="st"></span><span class="n">Lesson 10</span><div class="t">Waves and randomness</div><div class="d">A random number generator from scratch, waves, and a phase enum driven by when.</div><span class="tick" hidden></span></a><a class="card" href="11-winning-losing.html" data-lesson-id="11-winning-losing"><span class="st"></span><span class="n">Lesson 11</span><div class="t">Getting hurt, game over, restart</div><div class="d">Health, invulnerability, the game-over phase, restart and tests. The finished game.</div><span class="tick" hidden></span></a><a class="card" href="12-whole-picture.html" data-lesson-id="12-whole-picture"><span class="st"></span><span class="n">Lesson 12</span><div class="t">The whole picture</div><div class="d">One frame of the finished game, step by step, as a diagram you can click.</div><span class="tick" hidden></span></a><a class="card" href="13-symbols.html" data-lesson-id="13-symbols"><span class="st"></span><span class="n">Lesson 13</span><div class="t">Reading Nox ownership symbols</div><div class="d">A review of T*, T~*, T*!, value! and ~ with a quiz on real compiler errors.</div><span class="tick" hidden></span></a><a class="card" href="14-debugging.html" data-lesson-id="14-debugging"><span class="st"></span><span class="n">Lesson 14</span><div class="t">Debugging Nox</div><div class="d">nox check, nox explain, --checked, the common diagnostics and the foreign-call pitfalls.</div><span class="tick" hidden></span></a></div>
+<p><button class="btn" id="reset-progress" type="button">Reset my progress</button> <span class="badge" id="progress-summary-inline"></span></p>
+
+<h2>Before you start</h2>
+<p>You need three things on your computer. The commands below come from the project's own notes; I could not run Mist or a real SDL3 here, so if one fails, the compiler's or Mist's own message is the authority.</p>
+<ol>
+<li><strong>The <code>nox</code> compiler</strong> on your <code>PATH</code>. <code>nox check</code> in a project folder type-checks it, and <code>nox run</code> builds and runs it.</li>
+<li><strong>A project that can call SDL3.</strong> With Mist, the package manager:
+<pre class="codebox" style="padding:12px"><code>mist new --with none arena
+cd arena
+mist add sdl3</code></pre>
+<code>mist add sdl3</code> records the dependency and adds <code>"@sdl3"</code> to the end of <code>nox.json</code>'s <code>sources</code>. The first run builds SDL3 from source, which takes a few minutes. On Linux that needs SDL's build dependencies (X11 or Wayland development packages), and on a Mac the Xcode command line tools, CMake and Ninja. If your Mist is older and has no <code>mist add</code>, add <code>"sdl3": "*"</code> to <code>mist.json</code> and <code>"@sdl3"</code> to <code>nox.json</code> by hand, then run <code>mist install</code>. The package provides the SDL3 bindings in a namespace called <code>Sdl</code>, which is the name every listing here uses.</li>
+<li><strong>Somewhere to put the code.</strong> A project from <code>mist new</code> has an <code>app/main.nox</code> and a <code>src/</code> folder. Put the lesson's <code>main.nox</code> in <code>app/</code> (replacing the generated one) and every other file in <code>src/</code>. Nox imports a declaration by name, not by file path, so where a file lives does not matter as long as <code>nox.json</code> lists its folder. Run the program with <code>mist run start</code>, or <code>nox run</code> from the project folder.</li>
+</ol>
+<p>From lesson 5 you also need two small shader programs, which are given in full in that lesson, and two command-line tools to compile them (<code>glslangValidator</code> and <code>spirv-cross</code>). Lessons 1 to 4 need neither.</p>
+
+<h2>What was checked, and what was not</h2>
+<table class="plain">
+<tr><th>Checked</th><td>Every Nox listing in the lessons is a real file in <a href="code/">code/</a>, one folder per step. Each one passes <code>nox check</code> with no errors or warnings, builds, and ran with <code>--checked</code> against a stand-in for SDL that records the calls (the window, GPU and event sequences, no leaked objects). The finished game also has 13 tests, which pass. The compiler diagnostics shown are the real output of <code>nox check</code> on the files beside them. The matrix maths and the random number generator in the interactive widgets were compared with what <code>nox run</code> printed for the same inputs.</td></tr>
+<tr><th>Not checked</th><td>Nothing was run against a real window, a real GPU or a real keyboard, so what the picture looks like, vertical sync and anything specific to your Mac are unverified, and so are the two GLSL shaders against the real shader compilers. SDL function names, parameters and rules came from SDL's own header <code>SDL_gpu.h</code>. A lesson says so on its page wherever it leans on something that could not be run.</td></tr>
+</table>
+<p>The pages and code are plain text. There is no build step: unpack the folder, keep it together, and open <code>index.html</code> in a browser.</p>
+
+
+</main>
+</div>
+<script src="course.js"></script>
+
+</body>
+</html>

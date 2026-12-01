@@ -1,0 +1,16 @@
+Collision :: namespace {
+    CirclesOverlap :: (
+        firstCentre: Vec3,
+        firstRadius: f32,
+        secondCentre: Vec3,
+        secondRadius: f32
+    ) -> bool {
+        offset := firstCentre - secondCentre;
+        reach := firstRadius + secondRadius;
+        return offset.x * offset.x + offset.z * offset.z <= reach * reach;
+    }
+
+    InsideSquare :: (centre: Vec3, halfExtent: f32) -> bool {
+        return Math:::abs(centre.x) <= halfExtent && Math:::abs(centre.z) <= halfExtent;
+    }
+}

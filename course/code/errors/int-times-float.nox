@@ -1,0 +1,9 @@
+Counter :: struct {
+    total~ i32 = 0;
+}
+
+main :: () -> i32 {
+    count := 3;
+    ratio := count * 0.5f;
+    return 0;
+}

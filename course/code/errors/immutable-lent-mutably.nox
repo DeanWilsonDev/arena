@@ -1,0 +1,13 @@
+Enemy :: struct {
+    health~ i32 = 3;
+}
+
+Hurt :: (enemy: Enemy~*) -> void {
+    enemy->health -= 1;
+}
+
+main :: () -> i32 {
+    enemy: Enemy = Enemy { };
+    Hurt(enemy);
+    return 0;
+}

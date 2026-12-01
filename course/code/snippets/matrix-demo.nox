@@ -1,0 +1,22 @@
+Describe :: (label: string, point: Vec3) -> void {
+    print(`${label}: x ${point.x:.3f}  y ${point.y:.3f}  z ${point.z:.3f}`);
+}
+
+main :: () -> i32 {
+    eye := Vec3 { y: 22.0f };
+    view := Mat4:::lookAt(eye, Vec3 { }, Vec3 { z: -1.0f });
+    projection := Mat4:::perspective(0.8f, 960.0f / 640.0f, 0.1f, 100.0f);
+    viewProjection := projection * view;
+
+    model := Mat4:::translation(Vec3 { x: 3.0f, y: 0.5f, z: -2.0f }) * Mat4:::scale(Vec3 { x: 1.0f, y: 1.0f, z: 1.0f });
+    corner := Vec3 { x: 0.5f, y: 0.5f, z: 0.5f };
+
+    Describe("model space corner  ", corner);
+    Describe("world space corner  ", model.transformPoint(corner));
+    Describe("camera space corner ", (view * model).transformPoint(corner));
+    Describe("clip space (divided)", (viewProjection * model).transformPoint(corner));
+    Describe("camera origin       ", view.transformPoint(Vec3 { }));
+    Describe("far ground point    ", viewProjection.transformPoint(Vec3 { x: 8.0f, z: -8.0f }));
+    print(`translation sits in elements 12 to 14: ${model.elements[12]:.1f} ${model.elements[13]:.1f} ${model.elements[14]:.1f}`);
+    return 0;
+}

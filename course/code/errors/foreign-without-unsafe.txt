@@ -1,0 +1,7 @@
+error[NOX0439]: 'sqrtf' is a foreign function, so calling it needs an 'unsafe' block
+ --> foreign-without-unsafe.nox:6:11
+  |
+6 |     print(LibM:::sqrtf(16.0f));
+  |           ^^^^^^^^^^^^^^^^^^^
+  |
+  = help: wrap the call in 'unsafe { … }', ideally inside a small safe function

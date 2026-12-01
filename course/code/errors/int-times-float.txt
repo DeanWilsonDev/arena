@@ -1,0 +1,7 @@
+error[NOX0340]: a float literal can't be a 'i32'
+ --> int-times-float.nox:7:22
+  |
+7 |     ratio := count * 0.5f;
+  |                      ^^^^
+  |
+  = help: write an integer literal, or convert with 'i32(…)'

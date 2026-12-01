@@ -1,0 +1,117 @@
+CubeVertex :: struct {
+    positionX~ f32 = 0.0f;
+    positionY~ f32 = 0.0f;
+    positionZ~ f32 = 0.0f;
+    normalX~ f32 = 0.0f;
+    normalY~ f32 = 0.0f;
+    normalZ~ f32 = 0.0f;
+    colourRed~ f32 = 0.0f;
+    colourGreen~ f32 = 0.0f;
+    colourBlue~ f32 = 0.0f;
+}
+
+CubeFace :: struct {
+    normal: Vec3;
+    firstAxis: Vec3;
+    secondAxis: Vec3;
+
+    CornerPosition :: (firstSign: f32, secondSign: f32) -> Vec3 {
+        return (normal + firstAxis * firstSign + secondAxis * secondSign) * 0.5f;
+    }
+}
+
+CubeMesh :: namespace {
+    MATERIAL_FLOOR: u32 : 0;
+    MATERIAL_PLAYER: u32 : 1;
+    MATERIAL_ENEMY: u32 : 2;
+    MATERIAL_BULLET: u32 : 3;
+    MATERIAL_COUNT :: 4;
+    VERTICES_PER_FACE :: 6;
+    VERTICES_PER_CUBE : u32 : 36;
+    TOTAL_VERTEX_COUNT : u32 : 144;
+    VERTEX_STRIDE_BYTES : u32 : 36;
+    TOTAL_VERTEX_BYTES : u32 : TOTAL_VERTEX_COUNT * VERTEX_STRIDE_BYTES;
+
+    MaterialColours :: () -> Vec3[MATERIAL_COUNT] {
+        return [
+            Vec3 { x: 0.35f, y: 0.35f, z: 0.4f },
+            Vec3 { x: 0.3f, y: 0.9f, z: 0.4f },
+            Vec3 { x: 0.9f, y: 0.25f, z: 0.25f },
+            Vec3 { x: 0.95f, y: 0.9f, z: 0.3f }
+        ];
+    }
+
+    Faces :: () -> CubeFace[6] {
+        return [
+            CubeFace {
+                normal: Vec3 { x: 1.0f },
+                firstAxis: Vec3 { y: 1.0f },
+                secondAxis: Vec3 { z: 1.0f }
+            },
+            CubeFace {
+                normal: Vec3 { x: -1.0f },
+                firstAxis: Vec3 { z: 1.0f },
+                secondAxis: Vec3 { y: 1.0f }
+            },
+            CubeFace {
+                normal: Vec3 { y: 1.0f },
+                firstAxis: Vec3 { z: 1.0f },
+                secondAxis: Vec3 { x: 1.0f }
+            },
+            CubeFace {
+                normal: Vec3 { y: -1.0f },
+                firstAxis: Vec3 { x: 1.0f },
+                secondAxis: Vec3 { z: 1.0f }
+            },
+            CubeFace {
+                normal: Vec3 { z: 1.0f },
+                firstAxis: Vec3 { x: 1.0f },
+                secondAxis: Vec3 { y: 1.0f }
+            },
+            CubeFace {
+                normal: Vec3 { z: -1.0f },
+                firstAxis: Vec3 { y: 1.0f },
+                secondAxis: Vec3 { x: 1.0f }
+            }
+        ];
+    }
+
+    Corner :: (face: CubeFace, firstSign: f32, secondSign: f32, colour: Vec3) -> CubeVertex {
+        position := face.CornerPosition(firstSign, secondSign);
+        return CubeVertex {
+            positionX: position.x,
+            positionY: position.y,
+            positionZ: position.z,
+            normalX: face.normal.x,
+            normalY: face.normal.y,
+            normalZ: face.normal.z,
+            colourRed: colour.x,
+            colourGreen: colour.y,
+            colourBlue: colour.z
+        };
+    }
+
+    Vertices :: () -> CubeVertex[144] {
+        vertices~ CubeVertex[144] = filled<CubeVertex, 144>(CubeVertex { });
+        colours := MaterialColours();
+        faces := Faces();
+        materialIndex~ i32 = 0;
+        while materialIndex < MATERIAL_COUNT {
+            faceIndex~ i32 = 0;
+            while faceIndex < 6 {
+                face := faces[faceIndex];
+                colour := colours[materialIndex];
+                first := materialIndex * i32(VERTICES_PER_CUBE) + faceIndex * VERTICES_PER_FACE;
+                vertices[first] = Corner(face, -1.0f, -1.0f, colour);
+                vertices[first + 1] = Corner(face, 1.0f, -1.0f, colour);
+                vertices[first + 2] = Corner(face, 1.0f, 1.0f, colour);
+                vertices[first + 3] = Corner(face, -1.0f, -1.0f, colour);
+                vertices[first + 4] = Corner(face, 1.0f, 1.0f, colour);
+                vertices[first + 5] = Corner(face, -1.0f, 1.0f, colour);
+                faceIndex += 1;
+            }
+            materialIndex += 1;
+        }
+        return vertices;
+    }
+}

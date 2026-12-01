@@ -1,0 +1,12 @@
+Phase :: enum {
+    Playing,
+    Intermission(secondsRemaining: f32),
+    GameOver(finalScore: i32),
+}
+
+Label :: (phase: Phase) -> string {
+    return when phase {
+        Phase:::Playing -> "playing",
+        Phase:::GameOver(_) -> "over",
+    };
+}

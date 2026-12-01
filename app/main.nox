@@ -1,8 +1,97 @@
-Application :: import Application;
+Sdl :: import Sdl;
+
+Renderer :: struct {
+    window~ raw Sdl:::SDL_Window~* = null;
+}
+
+ApplicationState :: struct {
+    quitRequested~ bool = false;
+}
+
+ArenaGame :: namespace {
+    WINDOW_WIDTH :: 960;
+    WINDOW_HEIGHT :: 640;
+    FRAME_DELAY_MILLISECONDS: u32 : 16;
+
+    ReportSdlError :: (action: string) -> void {
+        unsafe {
+            message: string! = copyCString(Sdl:::SDL_GetError());
+            print(`${action} failed: ${message}`);
+            delete message;
+        }
+    }
+
+    Start :: (renderer: Renderer~*) -> bool {
+        unsafe {
+            if !Sdl:::SDL_Init(Sdl:::SDL_INIT_VIDEO) {
+                ReportSdlError("Initialising SDL");
+                return false;
+            }
+            renderer->window = Sdl:::SDL_CreateWindow(
+                "Arena",
+                WINDOW_WIDTH,
+                WINDOW_HEIGHT,
+                Sdl:::SDL_WINDOW_RESIZABLE | Sdl:::SDL_WINDOW_HIGH_PIXEL_DENSITY
+            );
+            if renderer->window == null {
+                ReportSdlError("Creating the window");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    Shutdown :: (renderer: Renderer~*) -> void {
+        unsafe {
+            if renderer->window != null {
+                Sdl:::SDL_DestroyWindow(renderer->window);
+            }
+            Sdl:::SDL_Quit();
+        }
+    }
+
+    HandleEvents :: (state: ApplicationState~*) -> void {
+        event~ Sdl:::SDL_Event = Sdl:::SDL_Event {};
+        unsafe {
+            while Sdl:::SDL_PollEvent(event) {
+                commonEvent: Sdl:::SDL_CommonEvent* = reinterpret<Sdl:::SDL_CommonEvent>(event);
+                when commonEvent->type {
+                    Sdl:::SDL_EVENT_QUIT -> {
+                        state->quitRequested = true;
+                    },
+                    Sdl:::SDL_EVENT_KEY_DOWN -> {
+                        keyEvent: Sdl:::SDL_KeyboardEvent* = reinterpret<Sdl:::SDL_KeyboardEvent>(event);
+                        when keyEvent->key {
+                            Sdl:::SDLK_ESCAPE -> {
+                                state->quitRequested = true;
+                            },
+                            _
+                        }
+                    },
+                    _
+                }
+            }
+        }
+    }
+}
+
+Run :: () -> i32 {
+    renderer~ Renderer = Renderer {};
+    if !ArenaGame:::Start(renderer) {
+        ArenaGame:::Shutdown(renderer);
+        return 1;
+    }
+    state~ ApplicationState = ApplicationState { };
+    while !state.quitRequested {
+        ArenaGame:::HandleEvents(state);
+        unsafe {
+            Sdl:::SDL_Delay(ArenaGame:::FRAME_DELAY_MILLISECONDS);
+        }
+    }
+    ArenaGame:::Shutdown(renderer);
+    return 0;
+}
 
 main :: () -> i32 {
-    app := new Application("arena");
-    app->Run();
-    defer delete app;
-    return 0;
+    return Run();
 }

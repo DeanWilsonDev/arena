@@ -1,0 +1,9 @@
+Enemy :: struct {
+    health~ i32 = 3;
+}
+
+main :: () -> i32 {
+    boss := new Enemy { health: 50 };
+    print(boss->health);
+    return 0;
+}

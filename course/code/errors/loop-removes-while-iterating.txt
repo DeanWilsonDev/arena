@@ -1,0 +1,10 @@
+error[NOX0471]: 'enemies.swapRemove' may move or free 'enemies' while the loop borrows it
+  --> loop-removes-while-iterating.nox:11:13
+   |
+ 9 |     for enemy in enemies {
+   |                  ------- the loop borrows 'enemies' here
+...
+11 |             enemies.swapRemove(index);
+   |             ^^^^^^^ 'enemies.swapRemove' may move or free 'enemies' here
+   |
+   = help: collect what to add or remove in another array and apply it after the loop, or loop over indices with a C-style 'for'

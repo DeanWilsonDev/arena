@@ -1,0 +1,45 @@
+Enemy :: struct {
+    name: string;
+    health~ i32 = 3;
+}
+
+World :: struct {
+    enemies~ Array<Enemy>! = [];
+}
+
+Describe :: (label: string, enemies: Array<Enemy>) -> void {
+    text~ string! = "".copy();
+    for enemy in enemies {
+        text += `${enemy.name}(${enemy.health}) `;
+    }
+    print(`${label}: ${text}`);
+    delete text;
+}
+
+RemoveDeadEnemies :: (world: World~*) -> void {
+    index~ usize = 0;
+    while index < world->enemies.length() {
+        if world->enemies[index].health <= 0 {
+            world->enemies.swapRemove(index);
+        } else {
+            index += 1;
+        }
+    }
+}
+
+main :: () -> i32 {
+    world~ World = World {
+        enemies: [
+            Enemy { name: "a" },
+            Enemy { name: "b", health: 0 },
+            Enemy { name: "c", health: 0 },
+            Enemy { name: "d" },
+            Enemy { name: "e" }
+        ]
+    };
+    defer delete world.enemies;
+    Describe("before", world.enemies);
+    RemoveDeadEnemies(world);
+    Describe("after ", world.enemies);
+    return 0;
+}

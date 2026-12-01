@@ -1,0 +1,11 @@
+error[NOX0447]: 'view' borrows the allocation 'boss' owns, which was deleted
+ --> use-after-delete.nox:9:11
+  |
+7 |     view: Enemy* = boss;
+  |                    ---- 'view' borrows the allocation 'boss' owns here
+8 |     delete boss;
+  |     ------------ 'boss' deleted here
+9 |     print(view->health);
+  |           ^^^^ 'view' used here
+  |
+  = help: use 'view' before line 8, or keep 'boss' alive until after the last use of 'view'

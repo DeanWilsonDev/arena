@@ -1,0 +1,7 @@
+error[NOX0390]: 'score' is immutable, so it can't be assigned
+ --> assign-immutable.nox:3:5
+  |
+3 |     score = 20;
+  |     ^^^^^
+  |
+  = help: declare it with '~' to make it mutable
