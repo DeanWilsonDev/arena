@@ -2,6 +2,7 @@ Sdl :: import Sdl;
 
 Renderer :: struct {
     window~ raw Sdl:::SDL_Window~* = null;
+    device~ raw Sdl:::SDL_GPUDevice~* = null;
 }
 
 ApplicationState :: struct {
@@ -27,6 +28,23 @@ ArenaGame :: namespace {
                 ReportSdlError("Initialising SDL");
                 return false;
             }
+            properties := Sdl:::SDL_CreateProperties();
+            Sdl:::SDL_SetBooleanProperty(
+                properties,
+                Sdl:::SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN,
+                true
+            );
+            Sdl:::SDL_SetBooleanProperty(
+                properties,
+                Sdl:::SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN,
+                true
+            );
+            renderer->device = Sdl:::SDL_CreateGPUDeviceWithProperties(properties);
+            Sdl:::SDL_DestroyProperties(properties);
+            if renderer->device == null {
+                ReportSdlError("Creating the GPU device");
+                return false;
+            }
             renderer->window = Sdl:::SDL_CreateWindow(
                 "Arena",
                 WINDOW_WIDTH,
@@ -37,12 +55,22 @@ ArenaGame :: namespace {
                 ReportSdlError("Creating the window");
                 return false;
             }
+            if !Sdl:::SDL_ClaimWindowForGPUDevice(renderer->device, renderer->window) {
+                ReportSdlError("Claiming the window for the GPU device");
+                return false;
+            }
         }
         return true;
     }
 
     Shutdown :: (renderer: Renderer~*) -> void {
         unsafe {
+            if renderer->device != null && renderer->window != null {
+                Sdl:::SDL_ReleaseWindowFromGPUDevice(renderer->device, renderer->window);
+            }
+            if renderer->device != null {
+                Sdl:::SDL_DestroyGPUDevice(renderer->device);
+            }
             if renderer->window != null {
                 Sdl:::SDL_DestroyWindow(renderer->window);
             }
@@ -73,6 +101,47 @@ ArenaGame :: namespace {
             }
         }
     }
+
+    DrawFrame :: (renderer: Renderer~*) -> bool {
+        unsafe {
+            commandBuffer := Sdl:::SDL_AcquireGPUCommandBuffer(renderer->device);
+            if commandBuffer == null {
+                ReportSdlError("Acquiring a command buffer");
+                return false;
+            }
+            swapchainTexture~ raw Sdl:::SDL_GPUTexture~* = null;
+            width~ u32 = 0;
+            height~ u32 = 0;
+            if !Sdl:::SDL_WaitAndAcquireGPUSwapchainTexture(
+                commandBuffer,
+                renderer->window,
+                swapchainTexture,
+                width,
+                height
+            ) {
+                ReportSdlError("Acquiring the swapchain texture");
+                Sdl:::SDL_CancelGPUCommandBuffer(commandBuffer);
+                return false;
+            }
+            if swapchainTexture == null {
+                Sdl:::SDL_CancelGPUCommandBuffer(commandBuffer);
+                return true;
+            }
+            colorTarget := Sdl:::SDL_GPUColorTargetInfo {
+                texture: swapchainTexture,
+                clear_color: Sdl:::SDL_FColor { r: 0.08f, g: 0.08f, b: 0.1f },
+                load_op: Sdl:::SDL_GPU_LOADOP_CLEAR,
+                store_op: Sdl:::SDL_GPU_STOREOP_STORE
+            };
+            renderPass := Sdl:::SDL_BeginGPURenderPass(commandBuffer, colorTarget, 1, null);
+            Sdl:::SDL_EndGPURenderPass(renderPass);
+            if !Sdl:::SDL_SubmitGPUCommandBuffer(commandBuffer) {
+                ReportSdlError("Submitting the frame");
+                return false;
+            }
+        }
+        return true;
+    }
 }
 
 Run :: () -> i32 {
@@ -82,10 +151,12 @@ Run :: () -> i32 {
         return 1;
     }
     state~ ApplicationState = ApplicationState { };
+    exitCode~ i32 = 0;
     while !state.quitRequested {
         ArenaGame:::HandleEvents(state);
-        unsafe {
-            Sdl:::SDL_Delay(ArenaGame:::FRAME_DELAY_MILLISECONDS);
+        if !ArenaGame:::DrawFrame(renderer) {
+            exitCode = 1;
+            state.quitRequested = true;
         }
     }
     ArenaGame:::Shutdown(renderer);
