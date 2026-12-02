@@ -7,12 +7,20 @@ Renderer :: struct {
 
 ApplicationState :: struct {
     quitRequested~ bool = false;
+    paused~ bool = false;
+}
+
+FrameClock :: struct {
+    countsPerSecond~ u64 = 1;
+    previousCount~ u64 = 0;
+    started~ bool = false;
 }
 
 ArenaGame :: namespace {
     WINDOW_WIDTH :: 960;
     WINDOW_HEIGHT :: 640;
     FRAME_DELAY_MILLISECONDS: u32 : 16;
+    LONGEST_FRAME_SECONDS :: 0.1f;
 
     ReportSdlError :: (action: string) -> void {
         unsafe {
@@ -93,6 +101,11 @@ ArenaGame :: namespace {
                             Sdl:::SDLK_ESCAPE -> {
                                 state->quitRequested = true;
                             },
+                            Sdl:::SDLK_P -> {
+                                if !keyEvent->repeat {
+                                    state->paused = !state->paused;
+                                }
+                            },
                             _
                         }
                     },
@@ -102,7 +115,7 @@ ArenaGame :: namespace {
         }
     }
 
-    DrawFrame :: (renderer: Renderer~*) -> bool {
+    DrawFrame :: (renderer: Renderer~*, backgroundBlue: f32) -> bool {
         unsafe {
             commandBuffer := Sdl:::SDL_AcquireGPUCommandBuffer(renderer->device);
             if commandBuffer == null {
@@ -129,7 +142,7 @@ ArenaGame :: namespace {
             }
             colorTarget := Sdl:::SDL_GPUColorTargetInfo {
                 texture: swapchainTexture,
-                clear_color: Sdl:::SDL_FColor { r: 0.08f, g: 0.08f, b: 0.1f },
+                clear_color: Sdl:::SDL_FColor { r: 0.08f, g: 0.08f, b: backgroundBlue },
                 load_op: Sdl:::SDL_GPU_LOADOP_CLEAR,
                 store_op: Sdl:::SDL_GPU_STOREOP_STORE
             };
@@ -142,6 +155,21 @@ ArenaGame :: namespace {
         }
         return true;
     }
+
+    Advance :: (clock: FrameClock~*) -> f32 {
+        now~ u64 = 0;
+        unsafe {
+            now = Sdl:::SDL_GetPerformanceCounter();
+        }
+        if !clock->started {
+            clock->started = true;
+            clock->previousCount = now;
+            return 0.0f;
+        }
+        elapsedSeconds := f32(f64(now - clock->previousCount));
+        clock->previousCount = now;
+        return elapsedSeconds;
+    }
 }
 
 Run :: () -> i32 {
@@ -150,11 +178,21 @@ Run :: () -> i32 {
         ArenaGame:::Shutdown(renderer);
         return 1;
     }
+    clock~ FrameClock = FrameClock {};
+    unsafe {
+        clock.countsPerSecond = Sdl:::SDL_GetPerformanceFrequency();
+    }
     state~ ApplicationState = ApplicationState { };
+    secondsRunning~ f32 = 0.0f;
     exitCode~ i32 = 0;
     while !state.quitRequested {
         ArenaGame:::HandleEvents(state);
-        if !ArenaGame:::DrawFrame(renderer) {
+        elapsedSeconds := Math:::min(ArenaGame:::Advance(clock), ArenaGame:::LONGEST_FRAME_SECONDS);
+        if !state.paused {
+            secondsRunning += elapsedSeconds;
+        }
+        backgroundBlue := 0.15f + 0.1f * Math:::sin(secondsRunning);
+        if !ArenaGame:::DrawFrame(renderer, backgroundBlue) {
             exitCode = 1;
             state.quitRequested = true;
         }
